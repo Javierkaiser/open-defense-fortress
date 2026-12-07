@@ -15,6 +15,17 @@ import { onMechanicHit } from './tower-mechanics.js';
 
 export const BLACK_HOLE = { duration: 4, dps: 10, pull: 260, radius: 170 };
 
+// Paleta y geometría del vórtice. La amatista es la identidad semántica del
+// Black Hole (bh-violet, docs/VISUALDESIGN.md): el tema de la etapa solo
+// matiza el borde del campo, igual que el halo de spawn. Sin shadowBlur:
+// en calidad Baja se anula y el look no debe depender de él.
+const BH_VIOLET = '#B48CFF';
+const BH_DEEP = '#6C3FD0';
+const BH_HOT = '#F2E8FF';
+const BH_VOID = '#050308';
+const BH_TILT = 0.62; // compresión en y del plano del disco
+const TAU = Math.PI * 2;
+
 /**
  * 1.12.0 - Punto de aparición del Black Hole principal: el CENTROIDE del
  * racimo con más enemigos dentro del radio real del vórtice. Antes caía en
@@ -99,6 +110,7 @@ export class BlackHoleFx {
     this.dead = false;
     this._spin = 0;
     this._pAcc = 0;
+    this._sparks = this._newSparks();
     if (!this.mini) {
       const eng = game?.engine;
       eng?.emit('blackhole:start', { x: this.x, y: this.y });
@@ -133,6 +145,10 @@ export class BlackHoleFx {
       }
       return;
     }
+    // Coreografía: en el último tramo las chispas aceleran con el giro y la
+    // caída, justo antes del colapso que ya dispara el estallido de arriba.
+    const outro = clamp((this.t - (this.life - 0.35)) / 0.35, 0, 1);
+    this._updateSparks(dt, 1 + outro * 1.8);
     // 1.12.0 - Chispas que caen hacia el centro. Throttle fijo y sin
     // lluvia en calidad Baja: el vórtice se lee mejor sin castigar el loop.
     const eng = this.game?.engine;
@@ -189,95 +205,323 @@ export class BlackHoleFx {
       : 0;
     if (fade <= 0) return;
     const lowQ = this.game?.engine?._qualityId === 'baja';
+    const coreR = this.radius * 0.21;
+    const intro = Math.min(1, this.t / 0.22);
+    const outro = clamp((this.t - (this.life - 0.35)) / 0.35, 0, 1);
     const pulse = 1 + 0.04 * Math.sin(t * 5 + this._spin);
-    const arms = lowQ || this.mini ? 2 : 4;
+    const coreScale = (0.7 + 0.3 * intro) * pulse;
+    // El disco respira al aparecer y se encoge apenas antes del estallido.
+    const diskScale = (0.86 + 0.14 * intro) * (1 - 0.08 * outro);
+    const spin = this._spin * (1 + 1.8 * outro);
+
     ctx.save();
     ctx.translate(this.x, this.y);
 
-    // Halo exterior: gradiente radial si el canvas lo soporta; si no, un
-    // disco violeta tenue (tests con ctx mínimo).
-    ctx.globalAlpha = 1;
-    if (typeof ctx.createRadialGradient === 'function') {
-      const halo = ctx.createRadialGradient(0, 0, this.radius * 0.12, 0, 0, this.radius * 1.08);
-      halo.addColorStop(0, `rgba(180, 140, 255, ${0.34 * fade})`);
-      halo.addColorStop(0.58, `rgba(120, 80, 220, ${0.13 * fade})`);
-      halo.addColorStop(1, 'rgba(35, 15, 70, 0)');
-      ctx.fillStyle = halo;
-      ctx.beginPath();
-      ctx.arc(0, 0, this.radius * 1.08, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      ctx.globalAlpha = 0.28 * fade;
-      ctx.fillStyle = '#B48CFF';
-      ctx.beginPath(); ctx.arc(0, 0, this.radius, 0, Math.PI * 2); ctx.fill();
-    }
-
-    // Disco de acreción: brazos elípticos girando en sentidos alternos.
+    this._drawWell(ctx, fade);
+    this._drawFieldRim(ctx, fade, t, lowQ);
     ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < arms; i++) {
-      ctx.globalAlpha = fade * (0.52 - i * 0.075);
-      ctx.strokeStyle = i % 2 ? '#7F5CFF' : '#B48CFF';
-      // 1.12.5: sin shadowBlur=16 por brazo (4 brazos = 4 blur passes).
-      // El halo radial de abajo + `lighter` ya dan el glow del vórtice.
-      ctx.lineWidth = Math.max(1.2, 2.8 - i * 0.35);
-      const dir = i % 2 ? -1 : 1;
+    this._drawFilaments(ctx, fade);
+    this._drawDiskHaze(ctx, fade, diskScale);
+    // La mitad lejana del disco va DETRÁS del horizonte; la cercana, delante.
+    this._drawDisk(ctx, fade, spin, diskScale, lowQ, false);
+    ctx.globalCompositeOperation = 'source-over';
+    this._drawCore(ctx, fade, coreR, coreScale, t, lowQ);
+    ctx.globalCompositeOperation = 'lighter';
+    this._drawDisk(ctx, fade, spin, diskScale, lowQ, true);
+    this._drawLensArcs(ctx, fade, coreR, spin, lowQ);
+    this._drawSparks(ctx, fade);
+    this._drawSpawnWave(ctx, fade, lowQ);
+
+    ctx.restore();
+  }
+
+  /**
+   * Pozo gravitatorio: un solo gradiente radial del vacío casi opaco en el
+   * centro a la amatista tenue en el borde. Reemplaza el disco plano de
+   * antes: da profundidad sin lavar el campo de juego.
+   */
+  _drawWell(ctx, fade) {
+    const R = this.radius;
+    ctx.globalAlpha = fade;
+    if (typeof ctx.createRadialGradient === 'function') {
+      const g = ctx.createRadialGradient(0, 0, R * 0.08, 0, 0, R * 1.04);
+      g.addColorStop(0, 'rgba(0, 0, 0, 0.55)');
+      g.addColorStop(0.18, 'rgba(5, 2, 12, 0.5)');
+      g.addColorStop(0.4, 'rgba(18, 7, 38, 0.36)');
+      g.addColorStop(0.64, 'rgba(52, 24, 104, 0.2)');
+      g.addColorStop(0.84, 'rgba(120, 76, 220, 0.08)');
+      g.addColorStop(1, 'rgba(140, 96, 255, 0)');
+      ctx.fillStyle = g;
+    } else {
+      // ctx mínimo (tests): mismo contrato que antes, sin gradiente.
+      ctx.globalAlpha = 0.28 * fade;
+      ctx.fillStyle = BH_VIOLET;
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 1.04, 0, TAU);
+    ctx.fill();
+  }
+
+  /** Matiz del tema de la etapa para el borde del campo (identidad fija). */
+  _themeRgb() {
+    const glow = this.game?.engine?.theme?.spawnGlow;
+    return typeof glow === 'string' && glow ? glow : '180, 140, 255';
+  }
+
+  /** Borde del campo de succión: arcos tenues que giran lento. */
+  _drawFieldRim(ctx, fade, t, lowQ) {
+    const R = this.radius;
+    const n = lowQ ? 2 : 4;
+    ctx.globalAlpha = fade * (0.09 + 0.03 * Math.sin(t * 2 + this._spin));
+    ctx.strokeStyle = `rgb(${this._themeRgb()})`;
+    ctx.lineWidth = lowQ ? 1 : 1.4;
+    for (let i = 0; i < n; i++) {
+      const a0 = this._spin * 0.18 + (i * TAU) / n;
       ctx.beginPath();
-      ctx.ellipse(
-        0, 0,
-        this.radius * (0.24 + i * 0.078),
-        this.radius * (0.065 + i * 0.027),
-        this._spin * dir + i * 0.7, 0, Math.PI * 2,
+      ctx.arc(0, 0, R * 0.98, a0, a0 + TAU / n - 0.5);
+      ctx.stroke();
+    }
+  }
+
+  /**
+   * Filamentos de succión: los enemigos atrapados cerca del núcleo dejan una
+   * estela curva hacia el centro. Tope de 8 para no saturar el campo.
+   */
+  _drawFilaments(ctx, fade) {
+    const list = this.game?.fortress?.enemies;
+    if (!Array.isArray(list)) return;
+    const reach = this.radius * 0.62;
+    ctx.strokeStyle = BH_VIOLET;
+    ctx.lineWidth = 1;
+    let drawn = 0;
+    for (const e of list) {
+      if (drawn >= 8) break;
+      if (!e || e.dead) continue;
+      const dx = e.x - this.x;
+      const dy = e.y - this.y;
+      const d = Math.hypot(dx, dy);
+      if (d > reach || d < 2) continue;
+      drawn += 1;
+      const k = 1 - d / reach;
+      const ex = dx * 0.52;
+      const ey = dy * 0.52;
+      const ang = Math.atan2(dy, dx);
+      const bend = 9 * k;
+      ctx.globalAlpha = fade * (0.08 + 0.3 * k);
+      ctx.beginPath();
+      ctx.moveTo(dx, dy);
+      ctx.quadraticCurveTo(
+        (dx + ex) / 2 - Math.sin(ang) * bend,
+        (dy + ey) / 2 + Math.cos(ang) * bend,
+        ex, ey,
       );
       ctx.stroke();
     }
+  }
 
-    // Horizonte de sucesos: anillo fino que late.
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = fade;
-    ctx.strokeStyle = '#EADFFF';
-    ctx.lineWidth = lowQ ? 1.2 : 1.8;
+  /**
+   * Halo volumétrico del disco: un óvalo de luz suave que llena el espacio
+   * entre anillos. Sin él, cuatro trazos finos se leen como alambre; con
+   * él, el disco tiene cuerpo sin sacrificar el horizonte negro.
+   */
+  _drawDiskHaze(ctx, fade, scale) {
+    if (typeof ctx.createRadialGradient !== 'function' || typeof ctx.scale !== 'function') return;
+    const R = this.radius;
+    ctx.globalAlpha = 1;
+    ctx.save();
+    ctx.scale(1, 0.34);
+    const g = ctx.createRadialGradient(0, 0, R * 0.12, 0, 0, R * 0.68 * scale);
+    g.addColorStop(0, `rgba(180, 140, 255, ${0.2 * fade})`);
+    g.addColorStop(0.45, `rgba(120, 80, 220, ${0.09 * fade})`);
+    g.addColorStop(1, 'rgba(60, 30, 120, 0)');
+    ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(0, 0, this.radius * 0.21 * pulse, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Núcleo negro con borde interior.
-    if (typeof ctx.createRadialGradient === 'function') {
-      const core = ctx.createRadialGradient(0, 0, 0, 0, 0, this.radius * 0.22);
-      core.addColorStop(0, '#000000');
-      core.addColorStop(0.72, '#050308');
-      core.addColorStop(1, 'rgba(10, 4, 22, 0.92)');
-      ctx.fillStyle = core;
-    } else {
-      ctx.fillStyle = '#050308';
-    }
-    ctx.beginPath();
-    ctx.arc(0, 0, this.radius * 0.21 * pulse, 0, Math.PI * 2);
+    ctx.arc(0, 0, R * 0.68 * scale, 0, TAU);
     ctx.fill();
+    ctx.restore();
+  }
 
-    // Arcos de lente gravitacional (sólo calidad normal).
-    if (!lowQ) {
-      ctx.globalAlpha = fade * 0.42;
-      ctx.strokeStyle = '#8F6BFF';
-      ctx.lineWidth = 1.2;
-      for (const [r, a0] of [[0.46, 0.4], [0.62, 3.5]]) {
+  /**
+   * Disco de acreción: elipses FIJAS (la forma no gira; la materia sí) y
+   * partidas en mitad lejana/cercana para que el disco pase por delante y
+   * por detrás del horizonte. Cada anillo gira a su velocidad (rotación
+   * diferencial) y el brillo recorre el ángulo (beaming: el lado que se
+   * acerca al observador se ve más vivo).
+   */
+  _drawDisk(ctx, fade, spin, scale, lowQ, near) {
+    const R = this.radius;
+    const rings = this.mini
+      ? [
+        { k: 0.34, tilt: 0.3, col: BH_HOT, a: 0.55, spd: 1.2 },
+        { k: 0.5, tilt: 0.33, col: BH_VIOLET, a: 0.4, spd: 0.8 },
+      ]
+      : lowQ
+        ? [
+          { k: 0.32, tilt: 0.31, col: BH_VIOLET, a: 0.5, spd: 1.1 },
+          { k: 0.5, tilt: 0.34, col: BH_DEEP, a: 0.34, spd: 0.7 },
+        ]
+        : [
+          { k: 0.27, tilt: 0.3, col: BH_HOT, a: 0.62, spd: 1.5 },
+          { k: 0.37, tilt: 0.32, col: '#D8C0FF', a: 0.52, spd: 1.1 },
+          { k: 0.48, tilt: 0.34, col: BH_VIOLET, a: 0.42, spd: 0.82 },
+          { k: 0.6, tilt: 0.36, col: BH_DEEP, a: 0.28, spd: 0.58 },
+        ];
+    const segs = lowQ ? 10 : 24;
+    const step = TAU / segs;
+    const coreR = R * 0.21;
+    // La mitad cercana es la que tapa: un pelo más de brillo la adelanta.
+    const depth = near ? 1.15 : 0.85;
+    ctx.lineCap = 'round';
+    for (const ring of rings) {
+      const rx = R * ring.k * scale;
+      const ry = rx * ring.tilt;
+      const phase = spin * ring.spd;
+      for (let s = 0; s < segs; s++) {
+        const a0 = s * step;
+        const mid = a0 + step / 2;
+        if ((Math.sin(mid) > 0) !== near) continue;
+        // El horizonte sigue siendo negro: la mitad cercana solo se pinta
+        // por FUERA del anillo de fotones (emerge a los costados).
+        if (near && Math.hypot(rx * Math.cos(mid), ry * Math.sin(mid)) < coreR * 1.08) continue;
+        const beam = 0.5 + 0.5 * Math.cos(mid - phase);
+        const alpha = ring.a * (0.25 + 0.75 * beam) * depth;
+        ctx.globalAlpha = fade * alpha;
+        ctx.strokeStyle = ring.col;
+        ctx.lineWidth = (lowQ ? 1 : 1.2) + (lowQ ? 0.8 : 1.8) * beam;
         ctx.beginPath();
-        ctx.arc(0, 0, this.radius * r, a0 + this._spin * 0.5, a0 + this._spin * 0.5 + 1.15);
+        ctx.ellipse(0, 0, rx, ry, 0, a0, a0 + step + 0.04);
         ctx.stroke();
       }
     }
+  }
 
-    // Onda de aparición (0,45 s): un anillo que se abre desde el núcleo.
-    if (this.t < 0.45) {
-      const k = this.t / 0.45;
-      ctx.globalAlpha = (1 - k) * 0.75 * fade;
-      ctx.strokeStyle = '#D8C4FF';
-      ctx.lineWidth = 2.4;
+  /** Horizonte de sucesos + anillo de fotones. */
+  _drawCore(ctx, fade, coreR, scale, t, lowQ) {
+    const r = coreR * scale;
+    ctx.globalAlpha = fade;
+    if (typeof ctx.createRadialGradient === 'function') {
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+      g.addColorStop(0, '#000000');
+      g.addColorStop(0.74, BH_VOID);
+      g.addColorStop(0.94, 'rgba(12, 5, 26, 0.95)');
+      g.addColorStop(1, 'rgba(24, 10, 48, 0)');
+      ctx.fillStyle = g;
+    } else {
+      ctx.fillStyle = BH_VOID;
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, TAU);
+    ctx.fill();
+
+    // Anillo de fotones: el filo brillante pegado al horizonte.
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = fade * (0.55 + 0.15 * Math.sin(t * 7));
+    ctx.strokeStyle = BH_HOT;
+    ctx.lineWidth = lowQ ? 1.1 : 1.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.04, 0, TAU);
+    ctx.stroke();
+    ctx.globalAlpha = fade * 0.3;
+    ctx.strokeStyle = BH_VIOLET;
+    ctx.lineWidth = lowQ ? 2 : 3.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.1, 0, TAU);
+    ctx.stroke();
+  }
+
+  /**
+   * Arcos de lente gravitacional: la cara lejana del disco aparece curvada
+   * por encima del horizonte. Tres tramos con alfa decreciente = fundido.
+   */
+  _drawLensArcs(ctx, fade, coreR, spin, lowQ) {
+    if (lowQ) return;
+    const r = coreR * 1.2;
+    const arcs = [
+      [Math.PI * 1.1, Math.PI * 1.56, 0.5],
+      [Math.PI * 1.5, Math.PI * 1.82, 0.3],
+      [Math.PI * 1.78, Math.PI * 1.98, 0.16],
+    ];
+    const drift = spin * 0.02;
+    ctx.strokeStyle = BH_HOT;
+    ctx.lineWidth = 1.2;
+    for (const [a0, a1, al] of arcs) {
+      ctx.globalAlpha = fade * al;
       ctx.beginPath();
-      ctx.arc(0, 0, this.radius * (0.18 + k * 0.95), 0, Math.PI * 2);
+      ctx.arc(0, 0, r, a0 + drift, a1 + drift);
       ctx.stroke();
     }
+  }
 
-    ctx.restore();
+  /** Chispas de acreción: caen en espiral dentro del plano inclinado. */
+  _drawSparks(ctx, fade) {
+    if (typeof ctx.moveTo !== 'function' || typeof ctx.lineTo !== 'function') return;
+    ctx.lineCap = 'round';
+    for (const p of this._sparks) {
+      const x = Math.cos(p.a) * p.r;
+      const y = Math.sin(p.a) * p.r * BH_TILT;
+      const ta = p.a - 0.16;
+      const tr = p.r + 4;
+      const k = 1 - p.r / this.radius;
+      ctx.globalAlpha = fade * (0.12 + 0.68 * k);
+      ctx.strokeStyle = p.r < this.radius * 0.33 ? BH_HOT : BH_VIOLET;
+      ctx.lineWidth = p.s;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ta) * tr, Math.sin(ta) * tr * BH_TILT);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+    }
+  }
+
+  /** Onda de aparición: anillos que se abren desde el núcleo. */
+  _drawSpawnWave(ctx, fade, lowQ) {
+    if (this.t >= 0.45) return;
+    const k = this.t / 0.45;
+    const ease = 1 - (1 - k) * (1 - k);
+    ctx.globalAlpha = (1 - k) * 0.75 * fade;
+    ctx.strokeStyle = '#D8C4FF';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, this.radius * (0.18 + ease * 0.95), 0, TAU);
+    ctx.stroke();
+    if (!lowQ) {
+      ctx.globalAlpha *= 0.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, this.radius * (0.12 + ease * 0.7), 0, TAU);
+      ctx.stroke();
+    }
+  }
+
+  /** Cantidad de chispas propias según variante y calidad. */
+  _sparkCount() {
+    if (this.mini) return 8;
+    return this.game?.engine?._qualityId === 'baja' ? 10 : 22;
+  }
+
+  /** Chispa de acreción: cae en espiral con momento angular conservado. */
+  _newSpark(anywhere = false) {
+    const R = this.radius;
+    const r = anywhere ? rand(R * 0.24, R * 0.96) : rand(R * 0.82, R * 0.98);
+    return {
+      r,
+      a: rand(0, TAU),
+      k: rand(9000, 16000), // momento angular: w = k / r²
+      vr: rand(26, 60),     // caída radial (px/s)
+      s: rand(0.8, 1.9),    // grosor de la estela
+    };
+  }
+
+  _newSparks() {
+    const n = this._sparkCount();
+    return Array.from({ length: n }, () => this._newSpark(true));
+  }
+
+  _updateSparks(dt, boost) {
+    const coreR = this.radius * 0.21;
+    for (const p of this._sparks) {
+      p.r -= p.vr * dt * boost;
+      if (p.r <= coreR) { Object.assign(p, this._newSpark(false)); continue; }
+      p.a += (p.k / (p.r * p.r)) * dt * boost;
+    }
   }
 }
 
