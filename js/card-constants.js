@@ -15,3 +15,6 @@ export const GLOBAL_CAD_MUL = 0.9;
 export const TYPE_DMG_MUL = 1.2;
 /** Cartas de caza de familia: ×1,8 contra la familia. */
 export const HUNT_DMG_MUL = 1.8;
+/** Núcleo de Apoyo (drone_support): +5 % de daño y −4 % de cooldown global. */
+export const DRONE_SUPPORT_DMG_MUL = 1.05;
+export const DRONE_SUPPORT_CAD_MUL = 0.96;

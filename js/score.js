@@ -82,12 +82,16 @@ import { scaleFor } from './stages.js';
  */
 export const LEVEL_PRICE_PER_STAGE = 0.07;
 
-/** Cartas de mejora que puede recibir el jugador en UNA etapa (fase 64). */
-export const MAX_CARDS_PER_STAGE = 20;
+/**
+ * Cartas de mejora que puede recibir el jugador en UNA etapa (fase 64).
+ * 1.17.12: sube de 20 a 25 por pedido del usuario (más espacio para las
+ * cartas de sinergia/doctrina antes de que la energía pase a SCORE).
+ */
+export const MAX_CARDS_PER_STAGE = 25;
 
 /**
  * Nivel máximo del jugador dentro de una etapa (fase 64): el nivel ARRANCA
- * en 1 en cada etapa, así que 20 subidas = 20 cartas = Nvl 21.
+ * en 1 en cada etapa, así que 25 subidas = 25 cartas = Nvl 26.
  */
 export const MAX_LEVEL_PER_STAGE = MAX_CARDS_PER_STAGE + 1;
 

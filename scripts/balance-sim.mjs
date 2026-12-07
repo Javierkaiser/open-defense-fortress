@@ -518,7 +518,8 @@ const CARD_BY_ID = new Map(CATALOG.map((c) => [c.id, c]));
 export const CEILING_CARD_IDS = [
   'dmg_all',        // todas las torres
   'dmg_type_ballistic', 'dmg_type_light', 'dmg_type_blast',
-  'dmg_type_electric', 'dmg_type_drone',
+  'dmg_type_electric',
+  'drone_support',  // el dron buffea a toda la flota
   'cadence_up',     // todas las torres
   'dmg_guard',      // solo Guardian
   'pierce_up',      // solo Guardian: +1 perforación y ×1.25 velocidad de bala
@@ -702,7 +703,7 @@ const DAMAGE_CARDS = new Set([
   'dmg_all', 'dmg_guard', 'dmg_missile', 'dmg_beam', 'dmg_thunder', 'dmg_tesla',
   'dmg_mortar', 'dmg_gauss', 'dmg_laser', 'dmg_firewheel', 'dmg_wasps', 'dmg_forcefield',
   'dmg_type_ballistic', 'dmg_type_light', 'dmg_type_blast',
-  'dmg_type_electric', 'dmg_type_drone',
+  'dmg_type_electric', 'drone_support',
   'cadence_up', 'pierce_up', 'bullets_5',
   'hunt_rock', 'hunt_crystal', 'hunt_spore', 'hunt_virus',
   'tech_crit', 'tech_exec_missile', 'tech_explode', 'tech_bounce',

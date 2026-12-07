@@ -112,6 +112,7 @@ import {
   buildRecordsHtml,
   CARD_RARITIES,
   cardRarity,
+  cardKind,
   CARD_PICK_DEBOUNCE_MS,
   CARD_OPEN_GUARD_MS,
   cardUnitLabel,
@@ -1850,6 +1851,13 @@ export class HUD {
     div.addEventListener('dragstart', clearArm);
     // Tap con puntero → evento canónico 'card:pick' (main.js aplica y sigue)
     div.addEventListener('click', (ev) => {
+      // 1.17.12 - reroll: acción propia, no elige ninguna carta.
+      const reroll = ev.target.closest?.('[data-action-reroll]');
+      if (reroll) {
+        ev.preventDefault();
+        this.engine.emit('cards:reroll');
+        return;
+      }
       const card = ev.target.closest('[data-card-id]');
       if (!card) return;
       const gesto = this._pointerCard;
@@ -2083,7 +2091,6 @@ export class HUD {
     // sorteo): "Abanico Ampliado" salía LEGENDARIO y "Reparación de
     // Campo" también, porque ambos pesaban 10. El jugador leía la
     // etiqueta como si fuera la potencia de la carta y no lo era.
-    const rarityGems = (tier) => '◆'.repeat(tier) + '◇'.repeat(4 - tier);
     const unitChip = (u) => `
       <span class="own-tower" title="Lv.${u.level ?? 1} · Maestría ${u.mastery ?? 0}">
         <b>${esc(u.data?.name ?? u.type)}</b>
@@ -2114,6 +2121,8 @@ export class HUD {
     });
     const cards = offer.map((c) => {
       const r = cardRarity(c);
+      // 1.17.12: el rótulo dice el TIPO; la rareza (potencia) queda en el color.
+      const k = cardKind(c);
       const isUnlock = Boolean(c.tower || c.drone);
       const isLegendary = c.legendary === true || r.cls === 'legendary';
       const unit = c.unit
@@ -2148,6 +2157,9 @@ export class HUD {
       // con la tipografía de dato de la leyenda.
       const [desc, ...resto] = String(c.desc ?? '').split('\n');
       const synergy = resto.join('\n');
+      // 1.17.12: maestría que gana cada unidad con esta carta (Game la
+      // calcula en cards.js y la manda en la meta: el HUD no importa cards).
+      const progress = meta?.progress?.[c.id] ?? '';
       return `
         <button class="card-choice-card rarity-${r.cls}" data-card-id="${c.id}">
           <span class="card-inner">
@@ -2157,11 +2169,12 @@ export class HUD {
               <span class="card-name">${esc(c.name)}</span>
               ${typeBadge}
             </span>
-            <i class="card-gems" title="${r.label}">${rarityGems(r.tier)}</i>
+            <i class="card-gems" title="${k.label}">${k.glyph}</i>
             <span class="card-desc">${esc(desc)}</span>
             ${requires ? `<span class="card-requires">${esc(requires)}</span>` : ''}
             ${synergy ? `<span class="card-synergy">${esc(synergy)}</span>` : ''}
-            <span class="card-rarity-label">${r.label}</span>
+            ${progress ? `<span class="card-progress">${esc(progress)}</span>` : ''}
+            <span class="card-rarity-label">${k.label}</span>
           </span>
         </button>`;
     }).join('');
@@ -2172,6 +2185,11 @@ export class HUD {
     const footHint = isLegendaryDraft
       ? `Elegí 1 de ${offer.length} legendaria${offer.length === 1 ? '' : 's'} · no consume un nivel pendiente`
       : hint;
+    // 1.17.12 - reroll de la oferta (1 por etapa). No aplica al draft
+    // legendario: esas cartas no salen del pool.
+    const rerollBtn = !isLegendaryDraft && (meta?.rerolls ?? 0) > 0
+      ? `<button class="card-reroll" data-action-reroll>↻ REROLL · ${meta.rerolls}</button>`
+      : '';
     this.cardModal.dataset.kind = isLegendaryDraft ? 'legendary' : 'normal';
     this.cardModal.innerHTML = `
       <h2 class="card-title">${title}</h2>
@@ -2179,6 +2197,7 @@ export class HUD {
       ${headRow}
       <div class="own-row">${towerRow}${comboBtn}</div>
       <div class="cards-row">${cards}</div>
+      ${rerollBtn ? `<div class="card-actions">${rerollBtn}</div>` : ''}
       <p class="hint">${footHint}</p>`;
     this.cardModal.querySelector('[data-action-combo]')
       ?.addEventListener('click', () => this.engine.emit('ui:combo_list'));

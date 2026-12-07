@@ -185,3 +185,58 @@ condición en castellano y el nombre de la unidad o tag implicados.
 
 - **WHEN** la descripción de la carta ya nombra el requisito
 - **THEN** no se agrega la línea `Requiere: …` duplicada
+
+### Requirement: Diversidad y peso situacional de la oferta
+
+Una oferta de tres cartas MUST NOT estar formada por tres cartas que mejoran a
+la MISMA unidad cuando el pool elegible tiene alternativas. El peso de una
+carta defensiva SHOULD crecer a medida que baja el HP de la base (la misma
+carta vale más al 20 % que al 100 %), y los valores planos de defensa
+(reparación, blindaje) SHOULD escalar con el HP máximo de la base para no
+diluirse en las etapas altas. El peso BASE del catálogo no cambia por esto.
+
+#### Scenario: Tres cartas para la misma unidad
+
+- **WHEN** las dos primeras cartas de una oferta mejoran a la Tesla y hay otras
+  unidades elegibles
+- **THEN** la tercera carta no es de la Tesla
+
+#### Scenario: Base herida
+
+- **WHEN** la base está al 15 % de HP y la oferta sortea cartas defensivas
+- **THEN** Reparación de Campo aparece más seguido que con la base al 90 %
+
+#### Scenario: Defensa en etapas altas
+
+- **WHEN** se aplica Blindaje de Base en una etapa con HP máximo grande
+- **THEN** otorga el mayor entre 600 y el 8 % del HP máximo (no un +600 fijo)
+
+### Requirement: Reroll de la oferta y datos de la elección
+
+El modal MUST ofrecer un reroll mientras queden usos (uno por etapa en
+campaña e ∞) y MUST NOT ofrecerlo en el draft legendario. Usar el reroll MUST
+volver a sortear la oferta sin aplicar ninguna carta y sin consumir un nivel
+pendiente. Cada carta MUST mostrar su TIPO (arsenal, sinergia, técnica,
+doctrina, caza, defensa, daño o mejora) en vez de presentar la rareza como si
+fuera frecuencia, y MUST mostrar la maestría que gana cada unidad afectada con
+su distancia a la próxima legendaria.
+
+#### Scenario: Reroll disponible
+
+- **WHEN** el modal se abre con `rerolls = 1`
+- **THEN** muestra el botón `REROLL · 1`
+
+#### Scenario: Usar el reroll
+
+- **WHEN** el jugador activa el reroll
+- **THEN** la oferta se vuelve a sortear, el contador baja a 0 y el nivel pendiente no cambia
+
+#### Scenario: Sin usos o draft legendario
+
+- **WHEN** no quedan rerolls o la oferta es un draft legendario
+- **THEN** el botón no aparece
+
+#### Scenario: La carta anuncia su maestría
+
+- **WHEN** una carta del modal sube la maestría de una unidad
+- **THEN** la carta muestra `★m→★m+1` y, si corresponde, cuánto falta para la legendaria

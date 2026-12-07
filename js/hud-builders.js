@@ -1139,6 +1139,44 @@ export function cardRarity(card) {
   return CARD_RARITIES[r] ?? CARD_RARITIES.common;
 }
 
+/**
+ * 1.17.12 — TIPO de carta para el rótulo del modal.
+ *
+ * La rareza (`cardRarity`) mide POTENCIA y se queda como color del marco,
+ * pero el jugador la leía como FRECUENCIA: el peso del sorteo no sigue esa
+ * escala (una común puede ser más rara que una legendaria). El rótulo y el
+ * glifo ahora cuentan QUÉ es la carta; la potencia queda sólo en el color.
+ *
+ * @param {object} card
+ * @returns {{cls:string,label:string,glyph:string}}
+ */
+export const CARD_KINDS = {
+  arsenal: { cls: 'legendary', label: 'Arsenal', glyph: '◆' },
+  legendary: { cls: 'legendary', label: 'Legendaria', glyph: '★' },
+  synergy: { cls: 'rare', label: 'Sinergia', glyph: '✦' },
+  tech: { cls: 'rare', label: 'Técnica', glyph: '✧' },
+  doctrine: { cls: 'uncommon', label: 'Doctrina', glyph: '◆' },
+  hunt: { cls: 'uncommon', label: 'Caza', glyph: '◎' },
+  defense: { cls: 'uncommon', label: 'Defensa', glyph: '◇' },
+  damage: { cls: 'common', label: 'Daño', glyph: '▲' },
+  upgrade: { cls: 'uncommon', label: 'Mejora', glyph: '◆' },
+};
+
+export function cardKind(card) {
+  const c = card && typeof card === 'object' ? card : {};
+  if (c.legendary) return CARD_KINDS.legendary;
+  if (c.tower || c.drone || c.id === 'black_hole') return CARD_KINDS.arsenal;
+  if (c.doctrine) return CARD_KINDS.doctrine;
+  if (c.id?.startsWith?.('combo_') || c.id?.startsWith?.('bh_')) return CARD_KINDS.synergy;
+  if (c.id?.startsWith?.('tech_')) return CARD_KINDS.tech;
+  if (c.id?.startsWith?.('hunt_')) return CARD_KINDS.hunt;
+  if (['repair_500', 'armor_plate', 'base_shield', 'ult_power'].includes(c.id)) {
+    return CARD_KINDS.defense;
+  }
+  if (c.type || c.dmgType || c.id?.startsWith?.('dmg_')) return CARD_KINDS.damage;
+  return CARD_KINDS.upgrade;
+}
+
 /** Ventana anti-doble-toque del modal de cartas (ms). */
 export const CARD_PICK_DEBOUNCE_MS = 350;
 
@@ -1238,13 +1276,20 @@ export function cardRequiresText(card) {
   const c = card && typeof card === 'object' ? card : {};
   if (/requiere/i.test(String(c.desc ?? ''))) return '';
   const partes = [];
+  // 1.17.12: `requiresTagCount` (2+ unidades de un tipo) se cuenta como
+  // "2 de A/B" y no se repite como la lista pelada de `requiresTags`.
+  const countTags = new Set(Object.keys(c.requiresTagCount ?? {}));
   if (Array.isArray(c.requiresUnits) && c.requiresUnits.length) {
     partes.push(...c.requiresUnits.map(unitDisplayName));
   } else if (Array.isArray(c.requiresTags) && c.requiresTags.length) {
     // Aunque la carta pertenezca a una unidad, el TAG puede exigir OTRA
     // (Balas Detonantes es del Guardian pero necesita Missile o Mortar).
-    const ids = [...new Set(c.requiresTags.flatMap(unitsWithTag))];
+    const ids = [...new Set(c.requiresTags.filter((t) => !countTags.has(t)).flatMap(unitsWithTag))];
     if (ids.length) partes.push(...ids.map(unitDisplayName));
+  }
+  for (const [tag, n] of Object.entries(c.requiresTagCount ?? {})) {
+    const ids = [...new Set(unitsWithTag(tag))];
+    if (ids.length) partes.push(`${n} de ${ids.map(unitDisplayName).join('/')}`);
   }
   if (c.requiresBlackHole) partes.push('Black Hole');
   return partes.length ? `Requiere: ${partes.join(' + ')}` : '';

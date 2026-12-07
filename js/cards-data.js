@@ -27,7 +27,6 @@ export const CAPS = {
   dmg_type_light: 1,
   dmg_type_blast: 1,
   dmg_type_electric: 1,
-  dmg_type_drone: 1,
   // Daño exclusivo por unidad: 7 torres + Láser + 3 drones.
   dmg_guard: 1,
   dmg_missile: 1,
@@ -43,6 +42,7 @@ export const CAPS = {
   // Cantidad, cadencia y alcance.
   swarm_grow: 1,     // Nido Ampliado: +1 mosquito
   cadence_up: 1,     // Servos Acelerados
+  drone_support: 1,  // Núcleo de Apoyo: el dron buffea a toda la flota
   pierce_up: 1,      // Munición Hiperveloz Perforante
   // Economía y defensa.
   base_shield: 1,    // una carga del Escudo de Base

@@ -52,6 +52,10 @@ test('1.17.1: la línea "Requiere" sale de los requires* sin duplicar el texto',
     'Requiere: Beam + Láser');
   assert.equal(cardRequiresText({ requiresTags: ['blast'], desc: 'algo' }),
     'Requiere: Missile + Mortar');
+  // 1.17.12: el conteo mínimo (2+ del tipo) se resume como "2 de A/B".
+  assert.equal(cardRequiresText({
+    requiresTags: ['ballistic'], requiresTagCount: { ballistic: 2 }, desc: 'algo',
+  }), 'Requiere: 2 de Guardian/Gauss');
   assert.equal(cardRequiresText({ requiresBlackHole: true, desc: 'algo' }),
     'Requiere: Black Hole');
   assert.equal(cardRequiresText({ requiresBlackHole: true, desc: 'Requiere Black Hole' }),

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {
   CATALOG, CAPS, CARD_OFFER_COUNT, isCardEligible, isRelevant, rollOffer,
   applyCard, findTower, findDrone, findUnit, dmgSynergyText, unlockWeightMul,
-  DOCTRINE_CARDS, LEGENDARY_CARDS,
+  DOCTRINE_CARDS, LEGENDARY_CARDS, cardUnitTargets, cardProgressMap,
 } from '../js/cards.js';
 import { unitMods, DRONES, MAX_TOWER_LEVEL } from '../js/towers.js';
 
@@ -80,7 +80,7 @@ function makeUiGame(fortress) {
 const REPEATABLE_CARDS = [
   'dmg_all', 'dmg_guard',
   'dmg_type_ballistic', 'dmg_type_light', 'dmg_type_blast',
-  'dmg_type_electric', 'dmg_type_drone',
+  'dmg_type_electric', 'drone_support',
   'dmg_missile', 'dmg_beam', 'dmg_thunder', 'dmg_tesla', 'dmg_mortar', 'dmg_gauss',
   'dmg_laser', 'dmg_firewheel', 'dmg_wasps', 'dmg_forcefield',
   'cadence_up', 'pierce_up',
@@ -342,6 +342,90 @@ test('rollOffer: determinista con el mismo rng (mismo seed → misma oferta)', (
   assert.deepEqual(a.map((c) => c.id), b.map((c) => c.id));
 });
 
+test('diversidad: la oferta no trae 3 cartas de la MISMA unidad', () => {
+  const game = makeRealGame({ stageId: 20 });
+  for (const t of ['guardian', 'missile', 'beam', 'tesla']) game.fortress.addTower(t);
+  game.fortress.addDrone('wasps', game);
+  const rng = rngFactory(99);
+  const unitOf = (c) => {
+    const targets = cardUnitTargets(c);
+    return targets.length === 1 ? targets[0] : null;
+  };
+  let triples = 0;
+  for (let i = 0; i < 3000; i++) {
+    const offer = rollOffer(game, rng);
+    if (offer.length < 3) continue;
+    const u = unitOf(offer[0]);
+    if (u && offer.every((c) => unitOf(c) === u)) triples++;
+  }
+  assert.equal(triples, 0, `aparecieron ${triples} ofertas de 3 cartas para la misma unidad`);
+});
+
+test('defensa reactiva: Reparación de Campo pesa más con la base herida', () => {
+  const freq = (hpFrac) => {
+    const game = makeRealGame({ stageId: 20 });
+    for (const t of ['guardian', 'missile', 'beam', 'tesla']) game.fortress.addTower(t);
+    game.fortress.maxHp = 1000;
+    game.fortress.hp = Math.round(1000 * hpFrac);
+    const rng = rngFactory(5);
+    let n = 0;
+    for (let i = 0; i < 4000; i++) {
+      if (rollOffer(game, rng).some((c) => c.id === 'repair_500')) n++;
+    }
+    return n;
+  };
+  const low = freq(0.15);
+  const high = freq(0.9);
+  assert.ok(low > high * 1.5,
+    `con HP bajo debería salir mucho más seguido (${low} vs ${high})`);
+});
+
+test('1.17.12: cardProgressMap resume la maestría y la próxima legendaria', () => {
+  const game = makeRealGame({ stageId: 5 });
+  game.fortress.addTower('beam');
+  const beam = findTower(game, 'beam');
+  beam.mastery = 4;
+  const card = DOCTRINE_CARDS.find((c) => c.unit === 'beam');
+  const map = cardProgressMap(game, [card]);
+  assert.ok(map[card.id].includes('★4→★5'), map[card.id]);
+  assert.ok(map[card.id].includes('LEGENDARIA'), map[card.id]);
+  // Sin la unidad en el campo no hay línea de progreso.
+  const tesla = DOCTRINE_CARDS.find((c) => c.unit === 'tesla');
+  assert.deepEqual(cardProgressMap(game, [tesla]), {});
+});
+
+test('1.17.12: el reroll cambia la oferta sin consumir el nivel (y es uno por etapa)', () => {
+  const fortress = { slots: Array(5).fill(null), drones: [], hp: 1000, maxHp: 1000 };
+  const game = makeUiGame(fortress);
+  game.rerolls = 1;
+  game._pendingLevels = 2;
+  game._cardOfferKind = 'normal';
+  game.engine.state = 'CARD_CHOICE';
+  const before = [CATALOG[0], CATALOG[1], CATALOG[2]];
+  game.pendingOffer = before;
+  game._rerollCards();
+  assert.equal(game.rerolls, 0, 'gasta el único reroll');
+  assert.equal(game._pendingLevels, 2, 'el reroll no consume un nivel pendiente');
+  assert.notEqual(game.pendingOffer, before, 'la oferta se volvió a sortear');
+  assert.equal(game.pendingOffer.length, CARD_OFFER_COUNT);
+  const after = game.pendingOffer;
+  game._rerollCards();
+  assert.equal(game.pendingOffer, after, 'sin rerolls la oferta no cambia');
+});
+
+test('1.17.12: el draft legendario no se puede rerollear', () => {
+  const fortress = { slots: Array(5).fill(null), drones: [], hp: 1000, maxHp: 1000 };
+  const game = makeUiGame(fortress);
+  game.rerolls = 1;
+  game._cardOfferKind = 'legendary';
+  game.engine.state = 'CARD_CHOICE';
+  const offer = [LEGENDARY_CARDS[0]];
+  game.pendingOffer = offer;
+  game._rerollCards();
+  assert.equal(game.rerolls, 1, 'no gasta el reroll');
+  assert.equal(game.pendingOffer, offer, 'la oferta legendaria no cambia');
+});
+
 test('fase 69 (Censura): runMods.offerCount recorta la oferta (3 → 2 → 1)', () => {
   const game = makeGame({ towers: ['guardian'] });
   assert.equal(rollOffer(game, rngFactory(11)).length, CARD_OFFER_COUNT,
@@ -465,13 +549,14 @@ test('fase 26: armor_plate tiene tope (la base no puede ser inmatable por leaks)
   assert.equal(isCardEligible(card, game), false, 'alcanzado el tope sale del pool');
 });
 
-test('fase 26: repair_500 tiene tope (una reparación)', () => {
+test('fase 26: repair_500 tiene tope y cura escalado con el HP máximo', () => {
   const game = makeGame({ towers: ['guardian'] });
   const card = CATALOG.find((c) => c.id === 'repair_500');
   game.fortress.hp = 100;
   game.fortress.maxHp = 100000;
   for (let i = 0; i < 5; i++) applyCard(card, game);
-  assert.equal(game.fortress.hp, 100 + 500, 'la reparación se topa en 1');
+  // 8 % de 100 000 = 8 000 (el piso de 500 es para el early game).
+  assert.equal(game.fortress.hp, 100 + 8000, 'la reparación se topa en 1');
   assert.equal(isCardEligible(card, game), false, 'alcanzado el tope sale del pool');
 });
 
@@ -729,6 +814,29 @@ test('fase 30: "Nido Ampliado" (swarm_grow) añade mosquitos al enjambre y sale 
   assert.ok(dron.waspCount() <= 6, `el enjambre no puede pasar de 6 (${dron.waspCount()})`);
 });
 
+test('1.17.12: "Núcleo de Apoyo" buffea a la flota con un dron y sale del pool', () => {
+  const game = makeRealGame();
+  game.fortress.addTower('guardian');
+  const card = CATALOG.find((c) => c.id === 'drone_support');
+  assert.ok(card, 'la carta existe');
+  assert.equal(isCardEligible(card, game), false, 'sin dron no se ofrece');
+  game.fortress.addDrone('wasps');
+  const torre = findTower(game, 'guardian');
+  const dmg0 = torre.dmgMul;
+  const cad0 = torre.cadMul;
+  assert.equal(isCardEligible(card, game), true);
+  assert.equal(applyCard(card, game), card);
+  assert.ok(Math.abs(torre.dmgMul - dmg0 * 1.05) < 1e-9, '+5 % de daño');
+  assert.ok(Math.abs(torre.cadMul - cad0 * 0.96) < 1e-9, '−4 % de cooldown');
+  // Una unidad futura hereda el stack (applyGlobalCardMods).
+  game.fortress.addTower('missile');
+  const nueva = findTower(game, 'missile');
+  assert.ok(Math.abs(nueva.dmgMul - 1.05) < 1e-9, 'la torre futura hereda el +5 %');
+  assert.ok(Math.abs(nueva.cadMul - 0.96) < 1e-9, 'y la cadencia');
+  assert.equal(isCardEligible(card, game), false, 'alcanzado el tope sale del pool');
+  assert.equal(applyCard(card, game), null);
+});
+
 // =====================================================================
 // dev-7 fase 51 — CARTAS DE TÉCNICA (el vocabulario de los perks,
 // pero en una partida): el canal cartas → unidad → combate.
@@ -905,8 +1013,9 @@ test('fase 49/74: solo las cartas que suben el daño declaran un tipo', () => {
     assert.ok(DAMAGE_TYPES[c.dmgType], `${c.id}: tipo desconocido ${c.dmgType}`);
   }
   // Las 11 exclusivas + el Cañón de Ráfaga (Guardian) + el orbital + las
-  // 5 cartas de daño por tipo (fase 74).
-  assert.equal(conTipo.length, 18,
+  // 4 cartas de daño por tipo (1.17.12: la de dron se reemplazó por
+  // Núcleo de Apoyo, que no declara tipo propio).
+  assert.equal(conTipo.length, 17,
     `cartas con tipo: ${conTipo.map((c) => c.id).join(', ')}`);
 });
 
@@ -1057,8 +1166,8 @@ function toparTodo(f) {
     light: CAPS.dmg_type_light,
     blast: CAPS.dmg_type_blast,
     electric: CAPS.dmg_type_electric,
-    drone: CAPS.dmg_type_drone,
   };
+  f.droneSupportApps = CAPS.drone_support;
   f.huntStacks = {
     rock: CAPS.hunt_rock,
     crystal: CAPS.hunt_crystal,

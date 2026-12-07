@@ -2932,6 +2932,31 @@ html, body {
 .combo-btn:hover { box-shadow: 0 0 18px rgb(var(--hp-green-rgb) / .75); }
 .combo-btn:active { transform: translateY(1px); }
 
+/* 1.17.12 - Reroll de la oferta (1 por etapa): acción secundaria, no compite
+   con las cartas ni con el CTA verde de combos. */
+.card-actions { display: flex; justify-content: center; }
+.card-reroll {
+  align-self: center;
+  margin: 2px auto 0;
+  padding: 5px 16px;
+  border: 1px solid rgb(var(--rarity-rare-rgb) / .55);
+  border-radius: var(--radius-l);
+  background: rgba(12, 16, 18, .55);
+  color: var(--rarity-rare);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: var(--tracking-wide);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: box-shadow var(--ease-state), border-color var(--ease-state), transform .1s ease;
+}
+.card-reroll:hover {
+  border-color: var(--rarity-rare);
+  box-shadow: 0 0 14px rgb(var(--rarity-rare-rgb) / .45);
+}
+.card-reroll:active { transform: translateY(1px); }
+
 /* Badge circular verde de nivel en cada carta (v3.1) */
 .card-lv-badge {
   position: absolute;
@@ -3145,6 +3170,14 @@ html, body {
   text-transform: uppercase;
   opacity: .85;
   margin-top: -4px;
+}
+/* 1.17.12 — camino a la próxima legendaria: información, no ruido. */
+.card-progress {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--crit-gold);
+  letter-spacing: var(--tracking-normal);
+  opacity: .9;
 }
 
 /* Badge "NUEVO" (cartas que desbloquean torre/dron) — violeta en vez del

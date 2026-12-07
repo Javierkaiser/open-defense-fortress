@@ -86,7 +86,7 @@ test('fase 64: el umbral del S50 escala al ritmo de la energía (niveles por eta
   assert.ok(xpForLevel(20, 50) < xpForLevel(20, 1) * xpScaleForStage(50));
   // Y la parte que NO depende del dial (es provisional): el tope duro.
   assert.equal(MAX_LEVEL_PER_STAGE, MAX_CARDS_PER_STAGE + 1);
-  assert.equal(MAX_CARDS_PER_STAGE, 20);
+  assert.equal(MAX_CARDS_PER_STAGE, 25);
 });
 
 test('xpForKill: el XP escala con la etapa (la energía sigue al HP)', () => {

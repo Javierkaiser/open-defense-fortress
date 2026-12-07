@@ -59,16 +59,18 @@ function mkGame(towers = [], enemies = []) {
 // Daño por tipo y buffs globales
 // ------------------------------------------------------------
 
-test('fase 74: las cartas de tipo aplican +20% y llegan a torres futuras', () => {
-  const game = mkGame(['guardian']);
+test('fase 74: las cartas de tipo aplican +20% a TODAS las unidades del tipo', () => {
+  const solo = mkGame(['guardian']);
+  assert.equal(isCardEligible(card('dmg_type_ballistic'), solo), false,
+    'con una sola unidad del tipo no se ofrece (1.17.12)');
+  const game = mkGame(['guardian', 'gauss']);
   const gw = findTower(game, 'guardian');
+  const ga = findTower(game, 'gauss');
   const c = card('dmg_type_ballistic');
-  assert.equal(isCardEligible(c, game), true, 'con Guardian debe ser elegible');
+  assert.equal(isCardEligible(c, game), true, 'con 2 torres balísticas sí');
   assert.equal(applyCard(c, game), c);
   assert.equal(gw.dmgMul, 1.2);
-  game.fortress.addTower('gauss');
-  const gauss = findTower(game, 'gauss');
-  assert.equal(gauss.dmgMul, 1.2, 'la torre futura hereda el mod');
+  assert.equal(ga.dmgMul, 1.2, 'la segunda torre del tipo también recibe el +20%');
   assert.equal(applyCard(c, game), null, 'la 2ª aplicación se rechaza');
   assert.equal(gw.dmgMul, 1.2, 'no se apila: sigue ×1,2');
   assert.equal(isCardEligible(c, game), false, 'al tope sale del pool');
@@ -84,11 +86,16 @@ test('fase 74: dmg_all +10% llega a una torre desbloqueada después (sin stacks)
   assert.ok(Math.abs(ms.dmgMul - 1.1) < 1e-9, `sin 2º stack: ${ms.dmgMul}`);
 });
 
-test('fase 74: las cartas de tipo NO se ofrecen sin una unidad de ese tipo', () => {
+test('fase 74/1.17.12: las cartas de tipo piden 2+ unidades de ese tipo', () => {
   const game = mkGame(['guardian', 'missile']);
-  assert.equal(isCardEligible(card('dmg_type_electric'), game), false);
+  assert.equal(isCardEligible(card('dmg_type_electric'), game), false,
+    'sin unidades eléctricas no se ofrece');
   game.fortress.addTower('tesla');
-  assert.equal(isCardEligible(card('dmg_type_electric'), game), true);
+  assert.equal(isCardEligible(card('dmg_type_electric'), game), false,
+    'con UNA sola unidad eléctrica tampoco');
+  game.fortress.addTower('thunderstroke');
+  assert.equal(isCardEligible(card('dmg_type_electric'), game), true,
+    'con DOS sí');
 });
 
 test('v2: una unidad bloqueada en el meta no entra al pool ni se aplica', () => {

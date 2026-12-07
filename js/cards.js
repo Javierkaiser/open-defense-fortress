@@ -26,6 +26,7 @@ import { addCardMods, cardApps } from './perks.js';
 import { createComboMods } from './combo-mods.js';
 import {
   GLOBAL_DMG_MUL, GLOBAL_CAD_MUL, TYPE_DMG_MUL,
+  DRONE_SUPPORT_DMG_MUL, DRONE_SUPPORT_CAD_MUL,
 } from './card-constants.js';
 import {
   CARD_OFFER_COUNT, CAPS, UNIT_TAGS, TECH_CARDS, HUNT_CARDS, MAX_SWARM,
@@ -272,8 +273,7 @@ function appsOf(cardId, game) {
     case 'dmg_type_ballistic':
     case 'dmg_type_light':
     case 'dmg_type_blast':
-    case 'dmg_type_electric':
-    case 'dmg_type_drone': {
+    case 'dmg_type_electric': {
       const type = cardId.slice('dmg_type_'.length);
       return f.typeStacks?.[type] ?? 0;
     }
@@ -323,6 +323,7 @@ function appsOf(cardId, game) {
     case 'pierce_up': return f.pierceApps ?? 0;
     case 'base_shield': return f.baseShieldApps ?? 0;
     case 'ult_power': return f.orbitalPowerApps ?? 0;
+    case 'drone_support': return f.droneSupportApps ?? 0;
     // dev-7 fase 26: contadores de las dos cartas de defensa (ver CAPS).
     case 'repair_500': return f.repairApps ?? 0;
     case 'armor_plate': return f.armorApps ?? 0;
@@ -455,6 +456,8 @@ export function isRelevant(card, game) {
   // Arsenal §2.3: drones con cupo lleno y Black Hole con medidor lleno
   // (v4 4b/5) no entran — la carta es recarga INSTANTÁNEA, inútil a 100%.
   if (card.drone && f && (f.drones?.length ?? 0) >= MAX_DRONES) return false;
+  // Núcleo de Apoyo: sólo tiene sentido con un dron desplegado.
+  if (card.id === 'drone_support' && !(f?.drones?.length ?? 0)) return false;
   if (card.id === 'black_hole' && f && f.blackHoleCharge >= 1) return false;
   if (card.id === 'repair_500' && f && f.hp >= f.maxHp) return false;
   // Mejora de Guardian inútil si no existe o ya está a máximo nivel (§2.2)
@@ -536,7 +539,7 @@ function needsUnit(card) {
   return !!(card.tower || card.drone || card.unit || card.id === 'black_hole'
     || EXCLUSIVE_DMG_TOWER[card.id] || EXCLUSIVE_DMG_DRONE[card.id]
     || TECH_UNIT[card.id] || card.id === 'swarm_grow'
-    || card.id === 'bullets_5'
+    || card.id === 'bullets_5' || card.id === 'drone_support'
     // fase 74: combos y cartas condicionadas por tags/unidades/BH.
     || card.requiresTags?.length || card.requiresAllTags?.length
     || card.requiresUnits?.length || card.requiresTagCount
@@ -611,7 +614,7 @@ function cardMasteryTargets(card, game) {
   if (dedicated.length) return dedicated;
   if (!card) return [];
   const all = ownedUnitTypes(game);
-  if (card.id === 'dmg_all') return all;
+  if (card.id === 'dmg_all' || card.id === 'drone_support') return all;
   if (card.id === 'cadence_up') {
     // La cadencia de la carta afecta a las torres y al dron Mosquitos.
     return all.filter((type) => type !== 'firewheel' && type !== 'forcefield');
@@ -669,6 +672,42 @@ export function grantUnitProgress(game, card) {
     unit.mastery = (unit.mastery ?? 0) + 1;
     queueLegendaryDraft(unit);
   }
+}
+
+/**
+ * 1.17.12 - Resumen de maestría para el MODAL de elección: por cada carta
+ * de la oferta, qué unidades ganan maestría y cuánto falta para la próxima
+ * legendaria. El HUD no importa cards.js (regla §1.1): Game calcula este
+ * mapa y lo pasa en la meta de la oferta.
+ *
+ * @param {object} game
+ * @param {Array} cards oferta
+ * @returns {Object<string,string>} id de carta → texto corto
+ */
+export function cardProgressMap(game, cards = []) {
+  const out = {};
+  for (const card of cards) {
+    if (!card?.id) continue;
+    const targets = new Set([...cardUnitTargets(card), ...cardMasteryTargets(card, game)]);
+    const parts = [];
+    for (const type of targets) {
+      const unit = findUnit(game, type);
+      if (!unit) continue;
+      const m = unit.mastery ?? 0;
+      const next = (Math.floor(m / 5) + 1) * 5;
+      const togo = next - m;
+      const canEvolve = (unit.legendaryTier ?? 0) < 3
+        && (unit.legendaryPicks?.length ?? 0) < legendaryCardsFor(type).length;
+      const name = unit.data?.name ?? type;
+      if (canEvolve && togo === 1) parts.push(`${name} ★${m}→★${m + 1} ¡LEGENDARIA!`);
+      else if (canEvolve) parts.push(`${name} ★${m}→★${m + 1} · legendaria en ${togo}`);
+      else parts.push(`${name} ★${m}→★${m + 1}`);
+    }
+    if (!parts.length) continue;
+    const shown = parts.slice(0, 3).join(' · ');
+    out[card.id] = parts.length > 3 ? `${shown} · +${parts.length - 3}` : shown;
+  }
+  return out;
 }
 
 // ------------------------------------------------------------
@@ -1017,6 +1056,9 @@ export const CATALOG = [
     weight: 9,
     type: 'ballistic',
     requiresTags: ['ballistic'],
+    // Con UNA sola unidad del tipo el +20 % es una carta chica disfrazada de
+    // global: se ofrece recién con 2+ (Guardian + Gauss).
+    requiresTagCount: { ballistic: 2 },
     apply: (g) => applyTypeDamage(g, CARD_BY_ID.get('dmg_type_ballistic')),
   },
   {
@@ -1028,6 +1070,7 @@ export const CATALOG = [
     weight: 9,
     type: 'light',
     requiresTags: ['light'],
+    requiresTagCount: { light: 2 }, // Beam + Láser
     apply: (g) => applyTypeDamage(g, CARD_BY_ID.get('dmg_type_light')),
   },
   {
@@ -1039,6 +1082,7 @@ export const CATALOG = [
     weight: 9,
     type: 'blast',
     requiresTags: ['blast'],
+    requiresTagCount: { blast: 2 }, // Missile + Mortar
     apply: (g) => applyTypeDamage(g, CARD_BY_ID.get('dmg_type_blast')),
   },
   {
@@ -1050,18 +1094,31 @@ export const CATALOG = [
     weight: 9,
     type: 'electric',
     requiresTags: ['electric'],
+    requiresTagCount: { electric: 2 }, // Thunderstroke + Tesla
     apply: (g) => applyTypeDamage(g, CARD_BY_ID.get('dmg_type_electric')),
   },
   {
-    id: 'dmg_type_drone',
+    // 1.17.12: reemplaza a la vieja carta de TIPO dron (+20 %), que estaba
+    // dominada por la exclusiva del dron (×1,6) y no puede cumplir la regla
+    // de 2+ unidades: con un solo slot de dron nunca hay "familia".
+    // Ahora el dron buffea a TODA la flota: el slot único se vuelve una
+    // pieza de soporte y no una fuente de daño más.
+    id: 'drone_support',
     rarity: 'uncommon',
-    name: 'Núcleo de Dron',
-    dmgType: 'drone',
-    desc: `+20% de daño de DRON a todas las unidades de ese tipo.\n${dmgSynergyText('drone', 1.2)}`,
-    weight: 9,
-    type: 'drone',
-    requiresTags: ['drone'],
-    apply: (g) => applyTypeDamage(g, CARD_BY_ID.get('dmg_type_drone')),
+    name: 'Núcleo de Apoyo',
+    desc: 'Con un dron desplegado: +5 % de daño y +4 % de cadencia para todas tus unidades.',
+    weight: 8,
+    apply: (g) => {
+      const f = g?.fortress;
+      if (!f?.drones?.length) return false;
+      if ((f.droneSupportApps ?? 0) >= CAPS.drone_support) return false;
+      f.droneSupportApps = (f.droneSupportApps ?? 0) + 1;
+      for (const u of allOwnedUnits(g)) {
+        u.dmgMul = (u.dmgMul ?? 1) * DRONE_SUPPORT_DMG_MUL;
+        u.cadMul = (u.cadMul ?? 1) * DRONE_SUPPORT_CAD_MUL;
+      }
+      return true;
+    },
   },
   {
     id: 'dmg_guard',
@@ -1473,14 +1530,17 @@ export const CATALOG = [
     id: 'repair_500',
     rarity: 'common',
     name: 'Reparación de Campo',
-    desc: 'Restaura +500 de HP del escudo de la base al instante.',
+    // El HP de la base crece con la etapa (2 000 → 25 500): un +500 fijo valía
+    // un 25 % en S1 y un 2 % en S50. Ahora cura lo que valga un leak mínimo
+    // del momento: 8 % del máximo, con el +500 como piso del early game.
+    desc: 'Restaura 500 de HP del escudo de la base (u 8 % del máximo si es mayor).',
     weight: 5,
     apply: (g) => {
       const f = g.fortress;
       // dev-7 fase 26: tope explícito (antes era ilimitada).
       if ((f.repairApps ?? 0) >= CAPS.repair_500) return;
       f.repairApps = (f.repairApps ?? 0) + 1;
-      f.hp = Math.min(f.maxHp, f.hp + 500);
+      f.hp = Math.min(f.maxHp, f.hp + Math.max(500, Math.round(f.maxHp * 0.08)));
     },
   },
   {
@@ -1493,7 +1553,7 @@ export const CATALOG = [
     // se anulaba el cambio de balance v7 (los leaks tienen que doler).
     // Ahora: +600 y UNA sola vez (+20% de la base) — un empujón real sin
     // volver la base imposible de matar.
-    desc: '+600 de HP máximo del escudo (y lo repara de inmediato). Solo se puede elegir una vez.',
+    desc: '+8 % de HP máximo del escudo (mínimo +600) y lo repara de inmediato. Solo se puede elegir una vez.',
     weight: 4,
     apply: (g) => {
       const f = g.fortress;
@@ -1501,8 +1561,11 @@ export const CATALOG = [
       // prácticamente inmatable por leaks).
       if ((f.armorApps ?? 0) >= CAPS.armor_plate) return;
       f.armorApps = (f.armorApps ?? 0) + 1;
-      f.maxHp += 600;
-      f.hp += 600;
+      // Mismo motivo que repair_500: la base escala por etapa y +600 fijo se
+      // diluía. El piso conserva el empujón del early (S1: +600 = +30 %).
+      const gain = Math.max(600, Math.round(f.maxHp * 0.08));
+      f.maxHp += gain;
+      f.hp += gain;
     },
   },
   {
@@ -1831,15 +1894,32 @@ export function unlockWeightMul(game) {
   return 0.7;
 }
 
-/** Peso EFECTIVO de una carta en el sorteo (fase 64). */
+/**
+ * Peso EFECTIVO de una carta en el sorteo (fase 64).
+ *
+ * Además del peso base:
+ *  · los DESBLOQUEOS usan la urgencia del arsenal (`unlockWeightMul`);
+ *  · la DEFENSA sube cuando la base está herida: curar/blindar vale mucho
+ *    más al 20 % de HP que al 100 %, y así la carta aparece justo en el
+ *    momento en que se vuelve una decisión interesante.
+ */
 function weightOf(card, game) {
-  if (!isUnlockCard(card)) return card.weight;
-  let mul = unlockWeightMul(game);
-  // El cupo de drones es 1 (fase 61) y un dron nunca "sobra": mientras el
-  // jugador no tenga ninguno, su carta no pierde peso aunque el arsenal
-  // de torres ya esté armado.
-  if (card.drone && !(game?.fortress?.drones?.length ?? 0)) mul = Math.max(mul, 1);
-  return card.weight * mul;
+  let w = card.weight;
+  if (isUnlockCard(card)) {
+    let mul = unlockWeightMul(game);
+    // El cupo de drones es 1 (fase 61) y un dron nunca "sobra": mientras el
+    // jugador no tenga ninguno, su carta no pierde peso aunque el arsenal
+    // de torres ya esté armado.
+    if (card.drone && !(game?.fortress?.drones?.length ?? 0)) mul = Math.max(mul, 1);
+    w *= mul;
+  }
+  const f = game?.fortress;
+  if (f && Number.isFinite(f.hp) && f.maxHp > 0) {
+    const hurt = 1 - Math.max(0, Math.min(1, f.hp / f.maxHp));
+    if (card.id === 'repair_500') w *= 1 + 1.2 * hurt;
+    else if (card.id === 'armor_plate' || card.id === 'base_shield') w *= 1 + 0.5 * hurt;
+  }
+  return w;
 }
 
 /**
@@ -1943,6 +2023,15 @@ export function rollOffer(game, rng = Math.random) {
     let candidatos = allowUnlock ? pool : pool.filter((c) => !isUnlockCard(c));
     if (forceUnlock && picks.length === 0) candidatos = pool.filter(isUnlockCard);
     if (candidatos.length === 0) candidatos = pool; // resto sólo de desbloqueos
+    // Diversidad: si las dos primeras cartas mejoran a la MISMA unidad, la
+    // tercera no repite (una oferta "todo para la Tesla" se siente vacía).
+    if (picks.length === 2) {
+      const u0 = offerUnit(picks[0]);
+      if (u0 && u0 === offerUnit(picks[1])) {
+        const variados = candidatos.filter((c) => offerUnit(c) !== u0);
+        if (variados.length) candidatos = variados;
+      }
+    }
     const pick = weightedPick(candidatos, rng, weigh);
     pool.splice(pool.indexOf(pick), 1);
     picks.push(pick);
@@ -1951,6 +2040,16 @@ export function rollOffer(game, rng = Math.random) {
   // dev-7: la oferta NUNCA puede quedar corta (soft-lock en CARD_CHOICE).
   if (picks.length < count) return fillOffer(game, picks);
   return picks;
+}
+
+/**
+ * Unidad "dueña" de una carta para la regla de diversidad de la oferta:
+ * la que sube de nivel (dedicada, técnica, exclusiva, doctrina…). null
+ * para globales, desbloqueos y combos (no son "de una unidad").
+ */
+function offerUnit(card) {
+  const targets = cardUnitTargets(card);
+  return targets.length === 1 ? targets[0] : null;
 }
 
 // ------------------------------------------------------------

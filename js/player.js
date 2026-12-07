@@ -30,6 +30,7 @@ import { healBase } from './base-heal.js';
 import { createComboMods } from './combo-mods.js';
 import {
   GLOBAL_DMG_MUL, GLOBAL_CAD_MUL, TYPE_DMG_MUL, HUNT_DMG_MUL,
+  DRONE_SUPPORT_DMG_MUL, DRONE_SUPPORT_CAD_MUL,
 } from './card-constants.js';
 
 /**
@@ -225,6 +226,9 @@ export class Fortress {
     // el buff (antes solo se aplicaba a las unidades presentes).
     this.dmgAllStacks = 0;
     this.cadAllStacks = 0;
+    // 1.17.12: Núcleo de Apoyo (el dron buffea a toda la flota). Se guarda
+    // como stack para que las unidades desbloqueadas después lo hereden.
+    this.droneSupportApps = 0;
     this.typeStacks = {};
     this.huntStacks = {};
     // fase 74.2: flags de COMBOS (frío, sustain, marcas, etc.).
@@ -303,6 +307,11 @@ export class Fortress {
     if (cadStacks > 0) {
       unit.cadMul = (unit.cadMul ?? 1) * Math.pow(GLOBAL_CAD_MUL, cadStacks);
       unit.cadApps = Math.max(unit.cadApps ?? 0, cadStacks);
+    }
+    const support = this.droneSupportApps ?? 0;
+    if (support > 0) {
+      unit.dmgMul = (unit.dmgMul ?? 1) * Math.pow(DRONE_SUPPORT_DMG_MUL, support);
+      unit.cadMul = (unit.cadMul ?? 1) * Math.pow(DRONE_SUPPORT_CAD_MUL, support);
     }
     const type = unit?.data?.dmgType
       ?? TOWERS[unit?.type]?.dmgType

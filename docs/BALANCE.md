@@ -72,8 +72,9 @@ El meta tiene tres políticas (`--meta`):
   mantiene plano por etapa (la leaderboard es por etapa).
 - **Precio de nivel**: `(60 + 45·(n-1)) × levelScaleForStage(s)`, con
   `LEVEL_PRICE_PER_STAGE = 0,07` (`×1` en S1, `×4,43` en S50).
-- **Cartas por etapa**: ~20 repartidas; tope duro `MAX_CARDS_PER_STAGE = 20` y
-  `MAX_LEVEL_PER_STAGE = 21`. El XP sobrante se convierte en score.
+- **Cartas por etapa**: ~20 repartidas; tope duro `MAX_CARDS_PER_STAGE = 25` y
+  `MAX_LEVEL_PER_STAGE = 26` (1.17.12: subió de 20/21). El XP sobrante se
+  convierte en score.
 - **Fugas**: la etapa permite un presupuesto de fugas del **25 %** de la ola.
   Al agotarse, la base cae. Matar enemigos antes de que lleguen lo abarata.
 
@@ -264,6 +265,42 @@ no sólo un multiplicador de daño:
   **10,0** (`7 / 0.7`). El resto queda como en 1.7.0.
 - **Perks**: remate, robo de vida con tope del **10 %** del daño efectivo y
   explosión al matar. Los valores por perk son 1–6 %.
+
+### Ajustes de oferta (post-1.17.11)
+
+- **Diversidad**: si las dos primeras cartas de una oferta mejoran a la misma
+  unidad, la tercera no repite esa unidad (si el pool tiene alternativa).
+  Medido sobre estados sintéticos, las ofertas "todo para la misma unidad"
+  eran 10,9 % (S5), 17,6 % (S20) y 14,3 % (S50); con la regla son 0 %.
+- **Defensa reactiva**: Reparación de Campo sube hasta ×2,2 de peso con la base
+  al borde; Blindaje/Escudo hasta ×1,5. El peso base del catálogo no cambia.
+- **Defensa escalada**: Reparación cura y Blindaje otorga el mayor entre su
+  valor plano (500/600) y el 8 % del HP máximo. En S1 no cambia nada; en S50
+  (25 500 de HP) pasan de ~2 % a ~8 % de la base, del orden de una fuga.
+- **Cartas de tipo con 2+ unidades (1.17.12)**: las 4 de torre (balístico,
+  luz, explosión, eléctrico) exigen DOS unidades de ese tipo; con una sola no
+  entran al pool. La de dron sigue con 1 (el cupo de drones es 1). En S50 meta
+  75: win 80 % igual, HP 62 % y bajas 77 % (antes 66/83): dentro del ruido de
+  5 semillas, pero el costo existe y viene de sacar del pool cartas que antes
+  sumaban +20 % con una sola torre.
+- **Tope de cartas por etapa 20 → 25 (1.17.12)**: `MAX_CARDS_PER_STAGE = 25` y
+  `MAX_LEVEL_PER_STAGE = 26`. La calibración de XP no se tocó: el tope es un
+  techo, no una meta (en S50 el sim cierra en ~17 niveles).
+- **Reroll (1.17.12)**: 1 por etapa en el modal de level-up; no aplica al
+  draft legendario y no consume el nivel pendiente.
+- **Maestría visible (1.17.12)**: cada carta muestra las unidades que ganan
+  maestría (`★m→★m+1`) y cuánto falta para la próxima legendaria.
+- **Rótulo por tipo (1.17.12)**: las gemas de rareza se reemplazan por el
+  TIPO de carta (Arsenal/Sinergia/Técnica/Doctrina/Caza/Defensa/Daño/Mejora).
+  La rareza queda solo como color del marco: mide potencia, no frecuencia.
+- **Núcleo de Apoyo (1.17.12)**: reemplaza a `dmg_type_drone` (+20 % a una
+  unidad, dominada por la exclusiva del dron ×1,6 y sin "familia" posible con
+  un solo slot). Con un dron desplegado da +5 % de daño y +4 % de cadencia a
+  todas las unidades; el stack queda en la fortaleza (`droneSupportApps`) y lo
+  heredan las que se desbloqueen después. Sin dron no entra al pool.
+- **Simulación de referencia**: S50 con `--seeds=5 --metalv=75
+  --mode=inteligente` queda en 80 % win / 62 % HP / 77 % bajas (antes
+  80 / 64 / 83; la win no se movió, HP/bajas dentro del ruido de 5 semillas).
 
 ## Meta v2 — pool compartido
 

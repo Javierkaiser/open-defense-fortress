@@ -25,7 +25,7 @@ import {
   endlessRewardMul, dailyRun, dailyPlayed, DAILY_REWARD_MUL,
 } from './endless.js';
 import {
-  rollOffer, applyCard, comboSummary, legendaryCardsFor,
+  rollOffer, applyCard, comboSummary, legendaryCardsFor, cardProgressMap,
 } from './cards.js';
 import {
   MultiKillWatcher, spawnGoldenFireworks, dropEnergyOrb, starburst,
@@ -99,6 +99,10 @@ export class Game {
     this._cardOfferKind = null;
     this._legendaryDraft = null;
     this._cardChoiceMeta = null;
+    // 1.17.12 - rerolls de la oferta de level-up: uno por etapa. La elección
+    // deja de ser definitiva cuando la oferta es mala (tres cartas de la
+    // misma unidad o todas topadas) sin regalar niveles.
+    this.rerolls = 1;
 
     /** Resumen de fin de run para las pantallas HUD (§2.10). */
     this.summary = null;
@@ -577,6 +581,10 @@ export class Game {
     // Elección de carta (hud.js §4.4): tap en carta → aplicar y seguir.
     engine.on('card:pick', ({ cardId }) => this.pickCard(cardId));
 
+    // 1.17.12 - reroll de la oferta (1 por etapa): no aplica nada ni consume
+    // el nivel pendiente; sólo vuelve a sortear con el estado actual.
+    engine.on('cards:reroll', () => this._rerollCards());
+
     // Botón combo 🃏 / tecla U (BUG-005, §1.5): toggle del panel con
     // torres poseídas + niveles + arsenal activo (comboSummary real).
     //
@@ -930,6 +938,7 @@ export class Game {
     // dev-7 fase 64: la cola es un contador de NIVELES sin carta (no de
     // ofertas ya sorteadas): un stage nuevo arranca sin nada pendiente.
     this._pendingLevels = 0;
+    this.rerolls = 1; // un reroll de oferta por etapa
     this.engine.entities.length = 0;
     this.engine.effects.length = 0;
     this._multiKill?.reset();   // D6: ventana de multi-kill fresca por stage
@@ -1273,7 +1282,12 @@ export class Game {
     if (this._pendingLevels <= 0) return false;
     const offer = rollOffer(this);
     if (!offer.length) return false;
-    this._presentCardOffer(offer, 'normal', null, null);
+    // 1.17.12: la meta lleva rerolls y el resumen de maestría de cada carta.
+    this._presentCardOffer(offer, 'normal', {
+      kind: 'normal',
+      rerolls: this.rerolls,
+      progress: cardProgressMap(this, offer),
+    }, null);
     return true;
   }
 
@@ -1346,6 +1360,27 @@ export class Game {
     // carta recién aplicada. `_openNextCardOffer` prioriza el draft
     // legendario y sólo después la oferta normal.
     if (!this._openNextCardOffer()) this.engine.setState('PLAYING');
+  }
+
+  /**
+   * 1.17.12 - Reroll de la oferta abierta: gasta el reroll de la etapa y
+   * vuelve a sortear sin aplicar nada. El nivel pendiente NO se consume
+   * (esto no es un pick) y el draft legendario no se re-tira: sus cartas son
+   * un premio de maestría, no una oferta del pool.
+   */
+  _rerollCards() {
+    if (this.engine.state !== 'CARD_CHOICE') return;
+    if (this._cardOfferKind !== 'normal') return;
+    if ((this.rerolls ?? 0) <= 0) return;
+    const offer = rollOffer(this);
+    if (!offer.length) return; // sin pool: se conserva la oferta anterior
+    this.rerolls -= 1;
+    this.audio.sfx('card');
+    this._presentCardOffer(offer, 'normal', {
+      kind: 'normal',
+      rerolls: this.rerolls,
+      progress: cardProgressMap(this, offer),
+    });
   }
 
   /**
@@ -1683,9 +1718,9 @@ export class Game {
   /**
    * fase 71 — TOPE de nivel/cartas de la run ACTIVA.
    *
-   * La campaña y el ∞ reparten 20 cartas (nivel 21); la Supervivencia, 30
+   * La campaña y el ∞ reparten 25 cartas (nivel 26); la Supervivencia, 30
    * (nivel 31). Antes el HUD y el modal de cartas comparaban siempre con
-   * `MAX_LEVEL_PER_STAGE` (21) y decían "NIVEL MÁX" en Supervivencia
+   * `MAX_LEVEL_PER_STAGE` (26) y decían "NIVEL MÁX" en Supervivencia
    * mientras el juego seguía dando upgrades. Este getter es la ÚNICA
    * fuente de verdad para `_gainXp()` y para el HUD.
    *
@@ -1706,7 +1741,7 @@ export class Game {
    *
    * dev-7 fase 64: el bucle de niveles pasa a `applyXp` (score.js) CON
    * TOPE (`MAX_LEVEL_PER_STAGE`): la etapa reparte del orden de
-   * MAX_CARDS_PER_STAGE cartas (20) y se acabó — llegado el tope, la baja
+   * MAX_CARDS_PER_STAGE cartas (25) y se acabó — llegado el tope, la baja
    * ya no abre pantallas de elección. La energía que no puede comprar
    * nivel NO se tira: vale SCORE (`overflowScore`), porque después del
    * tope matar tiene que seguir significando algo. El techo es de la

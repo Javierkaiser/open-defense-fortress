@@ -33,7 +33,7 @@ import {
   buildSurvivalCardHtml, buildRecordsHtml,
   // fase 72: los créditos y licencias (atribución CC BY 3.0 en la app).
   buildCreditsHtml,
-  CARD_RARITIES, cardRarity, UI_ICONS, overlayStageBox,
+  CARD_RARITIES, cardRarity, cardKind, UI_ICONS, overlayStageBox,
   // dev-7 fase 59.4: la línea de PODER del meta (el multiplicador real).
   buildPowerLineHtml,
   metaPowerMul, fmtFrags,
@@ -1935,6 +1935,18 @@ test('fase 39: cardRarity traduce la rareza a etiqueta, clase y nivel', () => {
   assert.equal(cardRarity({}).label, 'Común');
 });
 
+test('1.17.12: cardKind describe el TIPO de carta (no la frecuencia)', () => {
+  const de = (id) => CATALOG.find((c) => c.id === id);
+  assert.equal(cardKind(de('unlock_missile')).label, 'Arsenal');
+  assert.equal(cardKind(de('combo_overload')).label, 'Sinergia');
+  assert.equal(cardKind(de('tech_bounce')).label, 'Técnica');
+  assert.equal(cardKind({ doctrine: true }).label, 'Doctrina');
+  assert.equal(cardKind(de('hunt_rock')).label, 'Caza');
+  assert.equal(cardKind(de('dmg_all')).label, 'Daño');
+  assert.equal(cardKind(de('armor_plate')).label, 'Defensa');
+  assert.equal(cardKind(de('cadence_up')).label, 'Mejora');
+});
+
 test('fase 39: la nav de torretas no tiene pestañas muertas', () => {
   const html = buildTorretasScreen(defaultMeta());
   assert.ok(!html.includes('data-meta-tab="tienda"'), 'la pestaña Tienda desaparece');
@@ -3101,11 +3113,12 @@ test('fase 64: el rótulo de nivel del HUD dice "NIVEL MÁX" cuando no hay nivel
   assert.equal(levelLabelText(), 'Lv.1', 'sin datos, el nivel arranca en 1');
 });
 
-test('fase 64: el tope son 20 cartas y el Nvl 21 (el rótulo lo toma del dato)', () => {
+test('fase 64: el tope de cartas define el nivel máximo (el rótulo lo toma del dato)', () => {
   assert.equal(MAX_LEVEL_PER_STAGE, MAX_CARDS_PER_STAGE + 1,
-    'el nivel al tope es las 20 cartas de la etapa + el nivel de arranque');
+    'el nivel al tope es las cartas de la etapa + el nivel de arranque');
   // Y el rótulo del HUD no puede cantar "NIVEL MÁX" antes de tiempo.
-  assert.equal(levelLabelText({ lv: MAX_LEVEL_PER_STAGE - 1, maxed: false }), 'Lv.20');
+  assert.equal(levelLabelText({ lv: MAX_LEVEL_PER_STAGE - 1, maxed: false }),
+    `Lv.${MAX_CARDS_PER_STAGE}`);
 });
 
 test('fase 64: el modal lee la COLA y el TOPE de la partida (no de un literal)', () => {
@@ -3135,18 +3148,19 @@ test('fase 64: el modal lee la COLA y el TOPE de la partida (no de un literal)',
   });
 });
 
-test('fase 71: el tope de Supervivencia es 31, no el 21 de campaña', () => {
-  // El HUD y el modal usaban MAX_LEVEL_PER_STAGE (21) siempre: en
+test('fase 71: el tope de Supervivencia es 31, no el de campaña', () => {
+  // El HUD y el modal usaban MAX_LEVEL_PER_STAGE siempre: en
   // Supervivencia cantaban "NIVEL MÁX" mientras seguían dando cartas.
-  assert.equal(levelLabelText({ lv: 21, maxLevel: 31 }), 'Lv.21',
-    'a nivel 21 la Supervivencia todavía tiene 10 cartas por delante');
+  assert.equal(levelLabelText({ lv: MAX_LEVEL_PER_STAGE, maxLevel: 31 }),
+    `Lv.${MAX_LEVEL_PER_STAGE}`,
+    'en el tope de campaña la Supervivencia todavía tiene cartas por delante');
   assert.equal(levelLabelText({ lv: 30, maxLevel: 31 }), 'Lv.30');
   assert.equal(levelLabelText({ lv: 31, maxLevel: 31 }), 'NIVEL MÁX',
     'el tope real de la run es el 31');
-  assert.equal(levelLabelText({ lv: 21 }), 'NIVEL MÁX',
-    'sin maxLevel se conserva el tope de campaña (21)');
+  assert.equal(levelLabelText({ lv: MAX_LEVEL_PER_STAGE }), 'NIVEL MÁX',
+    'sin maxLevel se conserva el tope de campaña');
 
-  assert.ok(!cardHintText({ lv: 21, maxLevel: 31 }).includes('NIVEL MÁX'),
+  assert.ok(!cardHintText({ lv: MAX_LEVEL_PER_STAGE, maxLevel: 31 }).includes('NIVEL MÁX'),
     'el modal no puede decir que la energía vale SCORE con cartas pendientes');
   assert.ok(cardHintText({ lv: 31, maxLevel: 31 }).includes('NIVEL MÁX'),
     'al llegar al 31 sí avisa del tope');
@@ -3154,10 +3168,12 @@ test('fase 71: el tope de Supervivencia es 31, no el 21 de campaña', () => {
   // El modal lee `game.maxLevel` (main lo expone por modo).
   withFakeDocument(() => {
     const hud = fakeHudLive();
-    const survival = { ...arsenalGame([]), lv: 21, maxLevel: 31, _pendingLevels: 1 };
+    const survival = {
+      ...arsenalGame([]), lv: MAX_LEVEL_PER_STAGE, maxLevel: 31, _pendingLevels: 1,
+    };
     withFakeGame(survival, () => hud.showCardChoice(OFFER));
     assert.ok(!hud.cardModal.innerHTML.includes('NIVEL MÁX'),
-      'el modal de Supervivencia no puede decir NIVEL MÁX en el nivel 21');
+      'el modal de Supervivencia no puede decir NIVEL MÁX en el tope de campaña');
     const cap = { ...arsenalGame([]), lv: 31, maxLevel: 31, _pendingLevels: 1 };
     withFakeGame(cap, () => hud.showCardChoice(OFFER));
     assert.ok(hud.cardModal.innerHTML.includes('NIVEL MÁX'),
@@ -3165,7 +3181,7 @@ test('fase 71: el tope de Supervivencia es 31, no el 21 de campaña', () => {
   });
 });
 
-test('fase 71: el HUD pinta Lv.21 hasta el tope 31 de Supervivencia', () => {
+test('fase 71: el HUD pinta el tope de campaña hasta el 31 de Supervivencia', () => {
   const hud = Object.create(HUD.prototype);
   hud._hudVisible = true;
   hud._invalidateRenderCache();
@@ -3181,19 +3197,20 @@ test('fase 71: el HUD pinta Lv.21 hasta el tope 31 de Supervivencia', () => {
     get: (target, prop) => (prop in target ? target[prop] : undefined),
   });
   const payload = {
-    stageName: 'Supervivencia', progress: 0.5, lv: 21, maxLevel: 31,
+    stageName: 'Supervivencia', progress: 0.5, lv: MAX_LEVEL_PER_STAGE, maxLevel: 31,
     xpFrac: 0.5, timer: 10, score: 100, mult: 1, speed: 1,
     ultCharge: 0, ultReady: false, enemiesAlive: 0, dps: 0, leaks: 0,
   };
   hud.render(payload);
-  assert.equal(lv.textContent, 'Lv.21', 'el HUD no canta tope en el nivel 21 de la run');
+  assert.equal(lv.textContent, `Lv.${MAX_LEVEL_PER_STAGE}`,
+    'el HUD no canta tope en el tope de campaña de la run');
   hud._lastLvText = null;
   hud.render({ ...payload, lv: 31, xpFrac: 1 });
   assert.equal(lv.textContent, 'NIVEL MÁX', 'en el 31 el rótulo sí es el tope');
   hud._lastLvText = null;
-  hud.render({ ...payload, lv: 21, maxLevel: undefined, xpFrac: 1 });
+  hud.render({ ...payload, lv: MAX_LEVEL_PER_STAGE, maxLevel: undefined, xpFrac: 1 });
   assert.equal(lv.textContent, 'NIVEL MÁX',
-    'sin maxLevel (campaña/∞) el tope sigue siendo 21');
+    'sin maxLevel (campaña/∞) el tope de campaña sigue aplicando');
 });
 
 // ============================================================
@@ -4466,6 +4483,33 @@ test('1.16.1: la rareza queda al pie de la card (después de la descripción)', 
     assert.ok(primera.includes('card-rarity-label'), 'la card conserva su rareza');
     assert.ok(primera.indexOf('card-desc') < primera.indexOf('card-rarity-label'),
       'la rareza tiene que ir después de la descripción');
+  });
+});
+
+test('1.17.12: el modal muestra el reroll con usos y lo esconde en la legendaria', () => {
+  withFakeDocument(() => {
+    const hud = fakeHudLive();
+    hud.showCardChoice(OFFER, { kind: 'normal', rerolls: 1 });
+    assert.ok(hud.cardModal.innerHTML.includes('data-action-reroll'),
+      'con un reroll disponible el botón aparece');
+    assert.ok(hud.cardModal.innerHTML.includes('REROLL · 1'), 'muestra los usos');
+    hud.showCardChoice(OFFER, { kind: 'normal', rerolls: 0 });
+    assert.ok(!hud.cardModal.innerHTML.includes('data-action-reroll'),
+      'sin usos el botón desaparece');
+    hud.showCardChoice(OFFER, { kind: 'legendary' });
+    assert.ok(!hud.cardModal.innerHTML.includes('data-action-reroll'),
+      'el draft legendario no se rerollea');
+  });
+});
+
+test('1.17.12: el modal muestra la maestría que gana la carta', () => {
+  withFakeDocument(() => {
+    const hud = fakeHudLive();
+    const id = OFFER[0].id;
+    hud.showCardChoice(OFFER, { kind: 'normal', progress: { [id]: 'Beam ★3→★4' } });
+    const html = hud.cardModal.innerHTML;
+    assert.ok(html.includes('card-progress'), 'la línea de maestría aparece');
+    assert.ok(html.includes('Beam ★3→★4'), 'con el texto de progreso');
   });
 });
 
