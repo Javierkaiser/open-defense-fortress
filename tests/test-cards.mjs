@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {
   CATALOG, CAPS, CARD_OFFER_COUNT, isCardEligible, isRelevant, rollOffer,
   applyCard, findTower, findDrone, findUnit, dmgSynergyText, unlockWeightMul,
-  DOCTRINE_CARDS, LEGENDARY_CARDS, cardUnitTargets, cardProgressMap,
+  DOCTRINE_CARDS, LEGENDARY_CARDS, cardUnitTargets, cardProgressMap, comboSummary,
 } from '../js/cards.js';
 import { unitMods, DRONES, MAX_TOWER_LEVEL } from '../js/towers.js';
 
@@ -104,6 +104,8 @@ const REPEATABLE_CARDS = [
   'combo_slow_siege', 'combo_coup', 'combo_arc_guard',
   'combo_blood_pact', 'combo_transfusion', 'combo_rail_mark',
   'combo_shared_pierce',
+  // 1.17.12: combos nuevos.
+  'combo_swarm_mark', 'combo_burn_rail', 'combo_cut_crater',
   'bh_horizon', 'bh_collapse',
   // dev-7 fase 50: las 4 cartas de CAZA DE FAMILIA.
   'hunt_rock', 'hunt_crystal', 'hunt_spore', 'hunt_virus',
@@ -150,10 +152,10 @@ test('CATALOG: toda carta tiene apply() y weight > 0', () => {
   }
 });
 
-test('CATALOG: 80 cartas + 28 doctrinas (1.13.1)', () => {
-  assert.equal(CATALOG.length, 80 + DOCTRINE_CARDS.length);
-  assert.equal(CATALOG.length, 108);
-  assert.equal(REPEATABLE_CARDS.length, 68 + DOCTRINE_CARDS.length);
+test('CATALOG: 83 cartas + 28 doctrinas (1.17.12)', () => {
+  assert.equal(CATALOG.length, 83 + DOCTRINE_CARDS.length);
+  assert.equal(CATALOG.length, 111);
+  assert.equal(REPEATABLE_CARDS.length, 71 + DOCTRINE_CARDS.length);
   // Las legendarias NO viven en el catálogo normal: sólo en el draft.
   for (const c of LEGENDARY_CARDS) {
     assert.equal(CATALOG.some((x) => x.id === c.id), false, `${c.id} no debe estar en CATALOG`);
@@ -386,12 +388,59 @@ test('1.17.12: cardProgressMap resume la maestría y la próxima legendaria', ()
   const beam = findTower(game, 'beam');
   beam.mastery = 4;
   const card = DOCTRINE_CARDS.find((c) => c.unit === 'beam');
-  const map = cardProgressMap(game, [card]);
-  assert.ok(map[card.id].includes('★4→★5'), map[card.id]);
-  assert.ok(map[card.id].includes('LEGENDARIA'), map[card.id]);
+  const p = cardProgressMap(game, [card])[card.id];
+  assert.ok(p, 'la carta tiene progreso');
+  assert.equal(p.units[0].name, 'Beam');
+  assert.equal(p.units[0].count, 4);
+  assert.equal(p.units[0].pips, '★★★★☆');
+  assert.equal(p.units[0].ready, true, 'la próxima elección dispara la legendaria');
   // Sin la unidad en el campo no hay línea de progreso.
   const tesla = DOCTRINE_CARDS.find((c) => c.unit === 'tesla');
   assert.deepEqual(cardProgressMap(game, [tesla]), {});
+});
+
+test('1.17.12: los combos nuevos piden sus piezas y setean su flag', () => {
+  const mk = (towers = [], drones = []) => {
+    const g = makeRealGame({ stageId: 20 });
+    for (const t of towers) g.fortress.addTower(t);
+    for (const d of drones) g.fortress.addDrone(d);
+    return g;
+  };
+  const card = (id) => CATALOG.find((c) => c.id === id);
+
+  const sinDron = mk(['guardian']);
+  applyCard(card('combo_swarm_mark'), sinDron);
+  assert.ok(!sinDron.fortress.comboMods.swarmMark,
+    'sin Mosquitos el combo no enciende su flag');
+
+  const swarm = mk(['guardian'], ['wasps']);
+  assert.equal(applyCard(card('combo_swarm_mark'), swarm), card('combo_swarm_mark'));
+  assert.equal(swarm.fortress.comboMods.swarmMark, 1);
+
+  const burn = mk(['gauss'], ['firewheel']);
+  assert.equal(applyCard(card('combo_burn_rail'), burn), card('combo_burn_rail'));
+  assert.equal(burn.fortress.comboMods.burnRail, 1);
+
+  const cut = mk(['laser', 'mortar']);
+  assert.equal(applyCard(card('combo_cut_crater'), cut), card('combo_cut_crater'));
+  assert.equal(cut.fortress.comboMods.cutCrater, 1);
+});
+
+test('1.17.12: el código de combos lista receta y estado', () => {
+  const game = makeRealGame({ stageId: 20 });
+  game.fortress.addTower('guardian');
+  const estado = (g, id) => comboSummary(g).combos.find((c) => c.id === id);
+  const swarm = estado(game, 'combo_swarm_mark');
+  assert.ok(swarm, 'el combo nuevo está en el código');
+  assert.match(swarm.recipe, /Guardian/);
+  assert.match(swarm.recipe, /Mosquitos/);
+  assert.equal(swarm.status, 'locked', 'sin el dron no está disponible');
+  game.fortress.addDrone('wasps');
+  assert.equal(estado(game, 'combo_swarm_mark').status, 'available');
+  applyCard(CATALOG.find((c) => c.id === 'combo_swarm_mark'), game);
+  const sum = comboSummary(game);
+  assert.equal(sum.combos.find((c) => c.id === 'combo_swarm_mark').status, 'active');
+  assert.equal(sum.combos[0].status, 'active', 'los activos van primero');
 });
 
 test('1.17.12: el reroll cambia la oferta sin consumir el nivel (y es uno por etapa)', () => {
@@ -1187,7 +1236,7 @@ function toparTodo(f) {
     // Fase 76 — todos los combos de identidad activos.
     overload: 1, prismLoop: 1, siegeSync: 1, ignition: 1, venomShell: 1,
     bubbleChain: 1, railstorm: 1, meltRail: 1, slowSiege: 1, coup: 1,
-    arcGuard: 1,
+    arcGuard: 1, swarmMark: 1, burnRail: 1, cutCrater: 1,
   };
   for (const t of f.slots.filter(Boolean)) {
     t.dmgAllApps = CAPS.dmg_all;

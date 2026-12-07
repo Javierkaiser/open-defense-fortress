@@ -35,5 +35,8 @@ export function createComboMods() {
     railstorm: 0,     // Gauss + Thunder: el rayo consume `rail`
     meltRail: 0,      // Beam + Gauss: el riel propaga `rail` desde `melt`
     slowSiege: 0,     // Mortar + Forcefield: apunta al centro de la burbuja
+    // 1.17.12 - combos nuevos.
+    burnRail: 0,      // Firewheel + Gauss: la bala detona el burn
+    cutCrater: 0,     // Laser + Mortar: el cráter propaga `cut`
   };
 }

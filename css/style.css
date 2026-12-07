@@ -3171,14 +3171,35 @@ html, body {
   opacity: .85;
   margin-top: -4px;
 }
-/* 1.17.12 — camino a la próxima legendaria: información, no ruido. */
+/* 1.17.12 — camino a la próxima legendaria: chips cortos con pips. */
 .card-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  color: var(--crit-gold);
   letter-spacing: var(--tracking-normal);
-  opacity: .9;
 }
+.prog-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 1px solid rgb(var(--crit-gold-rgb) / .22);
+  border-radius: var(--radius-xs);
+  background: rgb(var(--crit-gold-rgb) / .06);
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.prog-chip b { color: var(--score-white); font-weight: 700; }
+.prog-chip .prog-pips { color: var(--crit-gold); font-style: normal; letter-spacing: .06em; }
+.prog-chip em { color: var(--ink-muted); font-style: normal; }
+.prog-chip.is-ready {
+  border-color: rgb(var(--crit-gold-rgb) / .7);
+  background: rgb(var(--crit-gold-rgb) / .16);
+  box-shadow: 0 0 10px rgb(var(--crit-gold-rgb) / .35);
+}
+.prog-chip.is-ready strong { color: var(--crit-gold); font-weight: 700; }
 
 /* Badge "NUEVO" (cartas que desbloquean torre/dron) — violeta en vez del
    verde "+1" genérico, para no decir "+1" de algo que no es un número. */
@@ -3266,6 +3287,55 @@ html, body {
 .combo-row i { font-style: normal; color: var(--crit-gold); letter-spacing: var(--tracking-normal); }
 .combo-row small { color: var(--platform-light); }
 .combo-slot { color: var(--platform-light); font-size: var(--text-xs); }
+
+/* 1.17.12 - CÓDICE de combos dentro de la Lista de Combos: receta, efecto y
+   estado de cada combo (activo / disponible / bloqueado). */
+.codex-title {
+  margin: 2px 0 0;
+  color: var(--hud-teal);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  text-align: left;
+}
+.combo-codex { display: flex; flex-direction: column; gap: 6px; }
+.codex-row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+  padding: 6px 9px;
+  border: 1px solid rgb(var(--hud-teal-rgb) / .18);
+  border-radius: var(--radius-s);
+  background: rgba(8, 14, 17, .7);
+}
+.codex-dot {
+  width: 8px; height: 8px; margin-top: 5px;
+  border-radius: 50%;
+  background: var(--ink-muted);
+}
+.codex-row.is-active { border-color: rgb(var(--hp-green-rgb) / .5); }
+.codex-row.is-active .codex-dot {
+  background: var(--hp-green);
+  box-shadow: 0 0 8px rgb(var(--hp-green-rgb) / .8);
+}
+.codex-row.is-available .codex-dot {
+  background: var(--crit-gold);
+  box-shadow: 0 0 8px rgb(var(--crit-gold-rgb) / .7);
+}
+.codex-row.is-locked { opacity: .55; }
+.codex-body b { display: block; color: var(--card-text); font-size: var(--text-sm); }
+.codex-body small { display: block; color: var(--hud-teal); font-family: var(--font-mono); font-size: var(--text-xs); }
+.codex-body p {
+  margin: 3px 0 0;
+  color: var(--ink-soft);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+.codex-state { color: var(--ink-muted); font-family: var(--font-mono); font-size: var(--text-xs); }
+.codex-row.is-active .codex-state { color: var(--hp-green); }
+.codex-row.is-available .codex-state { color: var(--crit-gold); }
 .combo-mods {
   display: flex;
   flex-wrap: wrap;
@@ -6059,6 +6129,13 @@ kbd {
 }
 .own-tower b { font-weight: 700; }
 .own-tower i, .own-mastery { color: var(--crit-gold); font-size: var(--text-xs); }
+/* 1.17.12: la maestría del chip se separa del nivel y deja de ser un ★0 pegado. */
+.own-mastery {
+  margin-left: 5px;
+  padding: 0 5px;
+  border-radius: var(--radius-xs);
+  background: rgb(var(--crit-gold-rgb) / .12);
+}
 .combo-btn {
   min-height: 44px;
   border-radius: 0;
@@ -6161,9 +6238,13 @@ kbd {
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
+    /* 1.17.12: sin esto la fila no se encoge y el overflow no scrollea. */
+    flex: 1 1 auto;
     overflow-y: auto;
     min-height: 0;
     padding: 2px;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
   }
   .card-choice-card {
     width: 100%;
@@ -6209,6 +6290,13 @@ kbd {
     gap: 8px;
     width: min(560px, 100%);
     max-width: 100%;
+    /* 1.17.12: con las cartas más altas (maestría, tipo) la tercera quedaba
+       cortada en escritorio. El mismo scroll interno que en móvil. */
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    touch-action: pan-y;
+    padding: 2px;
   }
   #card-choice .card-choice-card {
     --card-accent: var(--hud-teal);

@@ -753,6 +753,9 @@ export class CraterFx {
         // Sincronía de Asedio: el cráter marca para que el Misil sume
         // proyectiles contra los marcados.
         if (cm?.siegeSync) applyMark(e, 'siege', 2);
+        // 1.17.12 - Cráter Cortante: el Láser abre el corte y el cráter lo
+        // sostiene en todo el que quede adentro (+8 % de todo daño).
+        if (cm?.cutCrater) applyMark(e, 'cut', 2);
       }
     }
     // Concha de Veneno: si hay un envenenado dentro, el cráter convierte

@@ -4506,10 +4506,21 @@ test('1.17.12: el modal muestra la maestría que gana la carta', () => {
   withFakeDocument(() => {
     const hud = fakeHudLive();
     const id = OFFER[0].id;
-    hud.showCardChoice(OFFER, { kind: 'normal', progress: { [id]: 'Beam ★3→★4' } });
+    hud.showCardChoice(OFFER, {
+      kind: 'normal',
+      progress: {
+        [id]: {
+          units: [{ name: 'Beam', pips: '★★★★☆', count: 4, ready: true }],
+          more: 1,
+        },
+      },
+    });
     const html = hud.cardModal.innerHTML;
     assert.ok(html.includes('card-progress'), 'la línea de maestría aparece');
-    assert.ok(html.includes('Beam ★3→★4'), 'con el texto de progreso');
+    assert.ok(html.includes('Beam'), 'con la unidad');
+    assert.ok(html.includes('★★★★☆'), 'con los pips');
+    assert.ok(html.includes('¡LEGENDARIA!'), 'y el aviso cuando la próxima es legendaria');
+    assert.ok(html.includes('+1'), 'y el resto resumido');
   });
 });
 

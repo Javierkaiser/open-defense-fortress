@@ -53,7 +53,7 @@ anuncios, sin compras, sin telemetría y sin dependencias de runtime.
 
 - Campaña de 50 etapas con jefes, biomas y dificultad creciente; modo infinito
   (51+), supervivencia, desafío diario y Protocolo/Heat.
-- 8 torres + 3 drones, nivel 1–6 y maestría 0–15; 108 cartas normales (80 + 28
+- 8 torres + 3 drones, nivel 1–6 y maestría 0–15; 111 cartas normales (83 + 28
   doctrinas) + 33 legendarias; 7 afijos de élite; 5 temas visuales.
 - Progresión meta con pool compartido de fragmentos y desbloqueo de unidades con
   oro; Nueva Partida+ y Reset Global.

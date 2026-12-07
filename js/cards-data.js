@@ -89,6 +89,10 @@ export const CAPS = {
   combo_transfusion: 1,
   combo_rail_mark: 1,
   combo_shared_pierce: 1,
+  // 1.17.12: combos nuevos (dron/riel/cráter).
+  combo_swarm_mark: 1,
+  combo_burn_rail: 1,
+  combo_cut_crater: 1,
   bh_horizon: 1,
   bh_collapse: 1,
   // Caza de familia: ×1,8 una sola vez (dos aplicaciones darían ×3,24).

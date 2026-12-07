@@ -238,7 +238,7 @@ no sólo un multiplicador de daño:
   perks `extraCount`/`chainFork` suman mini rayos, no rayos principales. DPS
   nominal ≈40,6 a un blanco y ≈102 contra un principal + 3 vecinos. Se
   diferencia de la Tesla, que encadena saltos con falloff.
-- **108 cartas normales** (80 + 28 doctrinas) y **33 legendarias** fuera del
+- **111 cartas normales** (83 + 28 doctrinas) y **33 legendarias** fuera del
   catálogo. Casi todas las mejoras se eligen una sola vez (`CAPS = 1`); las
   doctrinas son la excepción (2 rangos) y `bullets_5` sigue siendo el level-up
   del Guardian. Las mejoras ofrecidas se relacionan con las unidades, tags y
@@ -298,8 +298,14 @@ no sólo un multiplicador de daño:
   un solo slot). Con un dron desplegado da +5 % de daño y +4 % de cadencia a
   todas las unidades; el stack queda en la fortaleza (`droneSupportApps`) y lo
   heredan las que se desbloqueen después. Sin dron no entra al pool.
+- **Combos (1.17.12)**: los textos se reescribieron con el formato
+  "disparador → efecto → números" y se sumaron tres combos: Marca de Enjambre
+  (Guardian + Mosquitos: +15 % a lo marcado), Riel Incendiario (Gauss + Rueda:
+  detona el fuego) y Cráter Cortante (Láser + Mortero: el cráter sostiene el
+  corte). El panel 🃏 pasa a ser un CÓDICE: receta, efecto y estado
+  (activo/disponible/bloqueado) de los 24 combos, no sólo la build actual.
 - **Simulación de referencia**: S50 con `--seeds=5 --metalv=75
-  --mode=inteligente` queda en 80 % win / 62 % HP / 77 % bajas (antes
+  --mode=inteligente` queda en 80 % win / 62 % HP / 78 % bajas (antes
   80 / 64 / 83; la win no se movió, HP/bajas dentro del ruido de 5 semillas).
 
 ## Meta v2 — pool compartido

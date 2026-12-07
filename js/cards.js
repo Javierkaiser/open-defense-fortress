@@ -351,6 +351,9 @@ function appsOf(cardId, game) {
     case 'combo_transfusion': return (f.comboMods?.poisonRegen ?? 0) > 0 ? 1 : 0;
     case 'combo_rail_mark': return f.comboMods?.railMark ? 1 : 0;
     case 'combo_shared_pierce': return f.comboMods?.pierceBleed ? 1 : 0;
+    case 'combo_swarm_mark': return f.comboMods?.swarmMark ? 1 : 0;
+    case 'combo_burn_rail': return f.comboMods?.burnRail ? 1 : 0;
+    case 'combo_cut_crater': return f.comboMods?.cutCrater ? 1 : 0;
     case 'bh_horizon': return f.blackHoleMods?.horizon ? 1 : 0;
     case 'bh_collapse': return (f.blackHoleMods?.endBurst ?? 0) > 0 ? 1 : 0;
     // dev-7 fase 51: las CARTAS DE TÉCNICA cuentan sus aplicaciones en la
@@ -682,30 +685,34 @@ export function grantUnitProgress(game, card) {
  *
  * @param {object} game
  * @param {Array} cards oferta
- * @returns {Object<string,string>} id de carta → texto corto
+ * @returns {Object<string,{units:Array<{name:string,pips:string,count:number,ready:boolean}>,more:number}>}
+ *   id de carta → unidades con sus pips (5 = tramo completo) y cuántas quedaron sin mostrar
  */
 export function cardProgressMap(game, cards = []) {
   const out = {};
   for (const card of cards) {
     if (!card?.id) continue;
     const targets = new Set([...cardUnitTargets(card), ...cardMasteryTargets(card, game)]);
-    const parts = [];
+    const units = [];
     for (const type of targets) {
       const unit = findUnit(game, type);
       if (!unit) continue;
-      const m = unit.mastery ?? 0;
-      const next = (Math.floor(m / 5) + 1) * 5;
-      const togo = next - m;
+      const m = Math.max(0, unit.mastery ?? 0);
+      // Pips del tramo actual: 5 pips = próxima elección legendaria.
+      const pips = m % 5;
       const canEvolve = (unit.legendaryTier ?? 0) < 3
         && (unit.legendaryPicks?.length ?? 0) < legendaryCardsFor(type).length;
-      const name = unit.data?.name ?? type;
-      if (canEvolve && togo === 1) parts.push(`${name} ★${m}→★${m + 1} ¡LEGENDARIA!`);
-      else if (canEvolve) parts.push(`${name} ★${m}→★${m + 1} · legendaria en ${togo}`);
-      else parts.push(`${name} ★${m}→★${m + 1}`);
+      units.push({
+        name: unit.data?.name ?? type,
+        pips: '★'.repeat(pips) + '☆'.repeat(5 - pips),
+        count: pips,
+        ready: canEvolve && pips === 4,
+      });
     }
-    if (!parts.length) continue;
-    const shown = parts.slice(0, 3).join(' · ');
-    out[card.id] = parts.length > 3 ? `${shown} · +${parts.length - 3}` : shown;
+    if (!units.length) continue;
+    // Lo más cercano a la legendaria primero: es lo que el jugador decide.
+    units.sort((a, b) => Number(b.ready) - Number(a.ready) || b.count - a.count);
+    out[card.id] = { units: units.slice(0, 2), more: Math.max(0, units.length - 2) };
   }
   return out;
 }
@@ -979,6 +986,30 @@ function applyComboSharedPierce(game) {
   return true;
 }
 
+/** 1.17.12 - MARCA DE ENJAMBRE: los Mosquitos marcan y el Guardian aprovecha. */
+function applyComboSwarmMark(game) {
+  const f = game?.fortress;
+  if (!f || !findTower(game, 'guardian') || !findDrone(game, 'wasps')) return false;
+  comboMods(f).swarmMark = 1;
+  return true;
+}
+
+/** 1.17.12 - RIEL INCENDIARIO: la bala del Gauss detona el fuego de la Rueda. */
+function applyComboBurnRail(game) {
+  const f = game?.fortress;
+  if (!f || !findTower(game, 'gauss') || !findDrone(game, 'firewheel')) return false;
+  comboMods(f).burnRail = 1;
+  return true;
+}
+
+/** 1.17.12 - CRÁTER CORTANTE: el cráter del Mortero propaga el corte del Láser. */
+function applyComboCutCrater(game) {
+  const f = game?.fortress;
+  if (!f || !findTower(game, 'mortar') || !findTower(game, 'laser')) return false;
+  comboMods(f).cutCrater = 1;
+  return true;
+}
+
 function applyBlackHoleCard(game, key, value) {
   const f = game?.fortress;
   if (!f || !f.blackHoleUnlocked) return false;
@@ -993,7 +1024,7 @@ function applyBlackHoleCard(game, key, value) {
   if (key === 'horizon') f.blackHoleMods.horizon = 1;
   return true;
 }
-// CATÁLOGO (80 cartas, schema §5 dev-4)
+// CATÁLOGO (83 cartas, schema §5 dev-4)
 // {id, name, desc, weight, rarity, dmgType?, minStage?, tower?, apply(game)}
 // dev-7 fase 49 - `dmgType` lo declara la carta que MEJORA EL DAÑO de una
 // unidad (sale de TOWERS/DRONES, la tabla que usa el combate). El HUD lo
@@ -1621,7 +1652,7 @@ export const CATALOG = [
     id: 'combo_overload',
     rarity: 'rare',
     name: 'Sobrecarga',
-    desc: 'La Tesla conduce el Juicio del Thunderstroke: +1 salto de cadena y +2 objetivos de área contra el racimo ionizado. Requiere ambas torres.',
+    desc: 'La Tesla ioniza y el Thunderstroke aprovecha: +2 objetivos de área y +1 salto de cadena contra lo ionizado. Requiere Tesla y Thunderstroke.',
     weight: 5,
     requiresUnits: ['thunderstroke', 'tesla'],
     apply: (g) => applyComboOverload(g),
@@ -1630,7 +1661,7 @@ export const CATALOG = [
     id: 'combo_prism_loop',
     rarity: 'rare',
     name: 'Bucle de Prisma',
-    desc: 'Mientras un Láser esté encendido, el Beam conserva el foco al cambiar de blanco y su tope sube de ×4,5 a ×5. Requiere Beam y Láser.',
+    desc: 'Mientras el Láser dispara, el Beam no pierde el foco al cambiar de blanco y su máximo sube de ×4,5 a ×5. Requiere Beam y Láser.',
     weight: 5,
     requiresUnits: ['beam', 'laser'],
     apply: (g) => applyComboPrismLoop(g),
@@ -1639,7 +1670,7 @@ export const CATALOG = [
     id: 'combo_singularity',
     rarity: 'legendary',
     name: 'Singularidad',
-    desc: 'Las explosiones de Missile, Mortar y Balas Detonantes dejan un mini agujero negro (radio 80) que atrae y quema 15 por segundo durante 1,2 s, como máximo uno cada 2 s. Requiere Black Hole y una torre explosiva.',
+    desc: 'Las explosiones del Misil, Mortero y Balas Detonantes dejan un mini agujero negro de 80 px: atrae y quema 15/s durante 1,2 s (máx. uno cada 2 s). Requiere Black Hole y una torre explosiva.',
     weight: 4,
     requiresBlackHole: true,
     requiresTags: ['blast'],
@@ -1649,7 +1680,7 @@ export const CATALOG = [
     id: 'bh_horizon',
     rarity: 'rare',
     name: 'Horizonte de Sucesos',
-    desc: 'El Black Hole dura +1,5 s y tiene +20% de radio. Requiere Black Hole desbloqueado.',
+    desc: 'El Black Hole dura 1,5 s más y su radio crece 20 %. Requiere el Black Hole desbloqueado.',
     weight: 5,
     requiresBlackHole: true,
     apply: (g) => {
@@ -1663,7 +1694,7 @@ export const CATALOG = [
     id: 'bh_collapse',
     rarity: 'rare',
     name: 'Colapso',
-    desc: 'Al terminar, el Black Hole explota por 150 de daño en su radio. Requiere Black Hole desbloqueado.',
+    desc: 'Cuando el Black Hole se cierra, explota por 150 de daño a todo lo que esté en su radio. Requiere el Black Hole desbloqueado.',
     weight: 5,
     requiresBlackHole: true,
     apply: (g) => applyBlackHoleCard(g, 'endBurst', 150),
@@ -1673,7 +1704,7 @@ export const CATALOG = [
     id: 'combo_absolute_zero',
     rarity: 'rare',
     name: 'Cero Absoluto',
-    desc: 'Los enemigos ralentizados reciben +20% de daño de LUZ. Requiere Balas Gélidas y Beam o Láser.',
+    desc: 'Contra enemigos ralentizados, el daño de LUZ pega 20 % más. Requiere Balas Gélidas y una torre de luz (Beam o Láser).',
     weight: 5,
     requiresCards: ['tech_slow'],
     requiresTags: ['light'],
@@ -1683,7 +1714,7 @@ export const CATALOG = [
     id: 'combo_fracture',
     rarity: 'rare',
     name: 'Fractura Criogénica',
-    desc: 'Contra enemigos ralentizados: +20% de crítico, +30% de daño crítico y 20% de congelarlos 0,5 s. Requiere Balas Gélidas y Ojo de Halcón.',
+    desc: 'Contra enemigos ralentizados: +20 % de crítico, +30 % de daño crítico y 20 % de congelarlos 0,5 s. Requiere Balas Gélidas y Ojo de Halcón.',
     weight: 5,
     requiresCards: ['tech_slow', 'tech_crit'],
     apply: (g) => applyComboFracture(g),
@@ -1692,7 +1723,7 @@ export const CATALOG = [
     id: 'combo_glacial_wave',
     rarity: 'rare',
     name: 'Onda Glacial',
-    desc: 'Las explosiones de Missile/Mortar aplican 25% de slow por 2 s; los ralentizados reciben +20% de daño de explosión. Requiere Balas Gélidas y Missile o Mortar.',
+    desc: 'Las explosiones del Misil y Mortero ralentizan 25 % durante 2 s; a los ralentizados les hacen 20 % más de daño de explosión. Requiere Balas Gélidas y Misil o Mortero.',
     weight: 5,
     requiresCards: ['tech_slow'],
     requiresTags: ['blast'],
@@ -1702,7 +1733,7 @@ export const CATALOG = [
     id: 'combo_siege_sync',
     rarity: 'rare',
     name: 'Sincronía de Asedio',
-    desc: 'El cráter del Mortar marca 2 s; el Misil dispara +1 misil por cada marcado (máx. +2). Requiere Misil y Mortar.',
+    desc: 'El cráter del Mortero marca 2 s. Cada enemigo marcado le da al Misil +1 proyectil (máximo +2). Requiere Misil y Mortero.',
     weight: 5,
     requiresUnits: ['missile', 'mortar'],
     apply: (g) => applyComboSiegeSync(g),
@@ -1711,7 +1742,7 @@ export const CATALOG = [
     id: 'combo_ignition',
     rarity: 'rare',
     name: 'Ignición Compartida',
-    desc: 'La Rueda de Fuego prende burn; las balas del Guardian lo detonan en un estallido de fuego sobre 2 vecinos. Requiere Guardian y Rueda de Fuego.',
+    desc: 'La Rueda de Fuego prende fuego y las balas del Guardian lo detonan: estallido de fuego a 2 vecinos. Requiere Guardian y Rueda de Fuego.',
     weight: 5,
     requiresUnits: ['guardian'],
     requiresTags: ['contact'],
@@ -1721,7 +1752,7 @@ export const CATALOG = [
     id: 'combo_venom_shell',
     rarity: 'rare',
     name: 'Concha de Veneno',
-    desc: 'El cráter del Mortar propaga el veneno de los Mosquitos: todo enemigo dentro recibe el 50 % del veneno de un envenenado durante 2 s. Requiere Mortar y Mosquitos.',
+    desc: 'El cráter del Mortero sostiene el veneno de los Mosquitos: todo enemigo dentro recibe el 50 % del veneno de uno envenenado durante 2 s. Requiere Mortero y Mosquitos.',
     weight: 5,
     requiresUnits: ['mortar'],
     requiresTags: ['swarm'],
@@ -1731,7 +1762,7 @@ export const CATALOG = [
     id: 'combo_bubble_chain',
     rarity: 'rare',
     name: 'Cadena de Burbuja',
-    desc: 'La cadena de la Tesla salta a cualquier enemigo atrapado por la burbuja, sin límite de distancia y sin la pérdida de ×0,75 por salto. Requiere Tesla y Campo de Fuerza.',
+    desc: 'La cadena de la Tesla siempre alcanza a lo atrapado por la burbuja, sin importar la distancia, y conserva el 100 % del daño en esos saltos. Requiere Tesla y Campo de Fuerza.',
     weight: 5,
     requiresUnits: ['tesla'],
     requiresTags: ['shield'],
@@ -1741,7 +1772,7 @@ export const CATALOG = [
     id: 'combo_railstorm',
     rarity: 'rare',
     name: 'Tormenta de Riel',
-    desc: 'El rayo del Thunderstroke consume la marca de riel del Gauss: +2 mini rayos y +0,35 s de stun. Requiere Gauss y Thunderstroke.',
+    desc: 'Si el blanco tiene la marca de riel del Gauss, el rayo del Thunderstroke la consume: +2 mini rayos y +0,35 s de aturdimiento. Requiere Gauss y Thunderstroke.',
     weight: 5,
     requiresUnits: ['gauss', 'thunderstroke'],
     apply: (g) => applyComboRailstorm(g),
@@ -1759,7 +1790,7 @@ export const CATALOG = [
     id: 'combo_slow_siege',
     rarity: 'rare',
     name: 'Asedio Lento',
-    desc: 'Con 2 o más enemigos en la burbuja, el Mortar apunta al centro de la burbuja en vez de a un blanco suelto. Requiere Mortar y Campo de Fuerza.',
+    desc: 'Con 2 o más enemigos dentro de la burbuja, el Mortero apunta al centro de la burbuja en vez de a un enemigo suelto. Requiere Mortero y Campo de Fuerza.',
     weight: 5,
     requiresUnits: ['mortar'],
     requiresTags: ['shield'],
@@ -1769,7 +1800,7 @@ export const CATALOG = [
     id: 'combo_blood_pact',
     rarity: 'rare',
     name: 'Pacto de Sangre',
-    desc: 'El Black Hole cura 10% del daño que hace y dura +1 s. Requiere Drenaje del Haz, Beam y Black Hole desbloqueado.',
+    desc: 'El Black Hole cura el 10 % del daño que hace y dura 1 s más. Requiere Drenaje del Haz, Beam y Black Hole desbloqueado.',
     weight: 5,
     requiresCards: ['tech_lifesteal'],
     requiresUnits: ['beam'],
@@ -1780,7 +1811,7 @@ export const CATALOG = [
     id: 'combo_transfusion',
     rarity: 'rare',
     name: 'Transfusión',
-    desc: 'Cada enemigo envenenado por los Mosquitos regenera 0,5 HP/s al escudo (tope 5 HP/s). Requiere Drenaje del Haz, Beam y el dron Mosquitos.',
+    desc: 'Cada enemigo envenenado por los Mosquitos te regenera 0,5 HP/s (máximo 5 HP/s). Requiere Drenaje del Haz, Beam y el dron Mosquitos.',
     weight: 5,
     requiresCards: ['tech_lifesteal'],
     requiresUnits: ['beam', 'wasps'],
@@ -1790,7 +1821,7 @@ export const CATALOG = [
     id: 'combo_rail_mark',
     rarity: 'rare',
     name: 'Marca de Riel',
-    desc: 'Los impactos del Gauss marcan 2 s; las balas del Guardian hacen +25% a los marcados. Requiere Guardian y Gauss.',
+    desc: 'El Gauss marca 2 s y las balas del Guardian hacen +25 % contra los marcados. Requiere Guardian y Gauss.',
     weight: 5,
     requiresUnits: ['guardian', 'gauss'],
     apply: (g) => applyComboRailMark(g),
@@ -1799,7 +1830,7 @@ export const CATALOG = [
     id: 'combo_coup',
     rarity: 'rare',
     name: 'Golpe de Gracia',
-    desc: 'El stun del Thunderstroke marca Juicio; el Misil remata bajo el 30% contra un marcado. Requiere Misil y Thunderstroke.',
+    desc: 'El aturdimiento del Thunderstroke marca Juicio 2 s. Contra un marcado, el Misil remata por debajo del 30 % de vida. Requiere Misil y Thunderstroke.',
     weight: 5,
     requiresUnits: ['missile', 'thunderstroke'],
     apply: (g) => applyComboCoup(g),
@@ -1808,7 +1839,7 @@ export const CATALOG = [
     id: 'combo_arc_guard',
     rarity: 'rare',
     name: 'Arco del Guardian',
-    desc: 'La Tesla marca charged al encadenar; la bala del Guardian consume la marca y descarga 40% eléctrico a 2 vecinos con 0,2 s de stun. Requiere Guardian y Tesla.',
+    desc: 'La Tesla carga a los enemigos que encadena. La bala del Guardian consume la carga: 40 % de daño eléctrico a 2 vecinos y 0,2 s de aturdimiento. Requiere Guardian y Tesla.',
     weight: 5,
     requiresUnits: ['guardian', 'tesla'],
     apply: (g) => applyComboArcGuard(g),
@@ -1817,11 +1848,39 @@ export const CATALOG = [
     id: 'combo_shared_pierce',
     rarity: 'rare',
     name: 'Perforación Compartida',
-    desc: 'Los enemigos atravesados por Guardian o Gauss sangran 0,5% de su HP máximo por segundo durante 2 s. Requiere Munición Hiperveloz Perforante y Gauss.',
+    desc: 'Lo que atraviesan las balas del Guardian o Gauss sangra 0,5 % de su vida máxima por segundo durante 2 s. Requiere Munición Hiperveloz Perforante y Gauss.',
     weight: 5,
     requiresCards: ['pierce_up'],
     requiresUnits: ['gauss'],
     apply: (g) => applyComboSharedPierce(g),
+  },
+  // 1.17.12 - combos nuevos: el dron marca, el riel incendia y el cráter corta.
+  {
+    id: 'combo_swarm_mark',
+    rarity: 'rare',
+    name: 'Marca de Enjambre',
+    desc: 'Los Mosquitos marcan 2 s a lo que pican y las balas del Guardian les hacen +15 %. Requiere Guardian y Mosquitos.',
+    weight: 5,
+    requiresUnits: ['guardian', 'wasps'],
+    apply: (g) => applyComboSwarmMark(g),
+  },
+  {
+    id: 'combo_burn_rail',
+    rarity: 'rare',
+    name: 'Riel Incendiario',
+    desc: 'Las balas del Gauss detonan el fuego de la Rueda: estallido del 35 % del daño a 2 vecinos, que también se prenden. Requiere Gauss y Rueda de Fuego.',
+    weight: 5,
+    requiresUnits: ['gauss', 'firewheel'],
+    apply: (g) => applyComboBurnRail(g),
+  },
+  {
+    id: 'combo_cut_crater',
+    rarity: 'rare',
+    name: 'Cráter Cortante',
+    desc: 'El cráter del Mortero corta a todo lo que queda dentro: reciben +8 % de todo daño mientras dure el corte (2 s). Requiere Láser y Mortero.',
+    weight: 5,
+    requiresUnits: ['laser', 'mortar'],
+    apply: (g) => applyComboCutCrater(g),
   },
   // 1.11.0 - doctrinas de unidad (28 cartas, CAPS=2). Entran al catálogo
   // normal; las legendarias viven aparte y sólo se ofrecen por maestría.
@@ -2096,6 +2155,49 @@ export function applyCard(card, game) {
 // (torres poseídas + niveles + modificadores activos, §1.5/§4.4).
 // Puro: sin DOM — hud.js lo formatea.
 // ------------------------------------------------------------
+
+/** Nombre visible de torre/dron para las recetas de combo. */
+function unitNameOf(type) {
+  return (TOWERS[type] ?? DRONES[type])?.name ?? String(type ?? '?');
+}
+
+/** Unidades del juego que llevan un tag (tipo de daño o mecánica). */
+function unitIdsWithTag(tag) {
+  const ids = [...Object.keys(TOWERS), ...Object.keys(DRONES)];
+  return ids.filter((id) => (TOWERS[id] ?? DRONES[id])?.dmgType === tag
+    || (UNIT_TAGS[id] ?? []).includes(tag));
+}
+
+/**
+ * 1.17.12 - Receta legible de un combo: las piezas que hay que reunir
+ * (unidades, cartas previas, Black Hole). El panel 🃏 la lista junto al
+ * efecto, así el jugador sabe CÓMO llegar en vez de adivinar.
+ * @param {object} card
+ * @returns {string}
+ */
+export function comboRecipe(card) {
+  const c = card ?? {};
+  const parts = [];
+  for (const type of c.requiresUnits ?? []) parts.push(unitNameOf(type));
+  for (const tag of c.requiresTags ?? []) {
+    const ids = unitIdsWithTag(tag);
+    parts.push(ids.length ? ids.map(unitNameOf).join(' / ') : `#${tag}`);
+  }
+  for (const tag of c.requiresAllTags ?? []) {
+    const ids = unitIdsWithTag(tag);
+    if (ids.length) parts.push(ids.map(unitNameOf).join(' + '));
+  }
+  for (const [tag, n] of Object.entries(c.requiresTagCount ?? {})) {
+    parts.push(`${n} de ${unitIdsWithTag(tag).map(unitNameOf).join('/')}`);
+  }
+  for (const id of c.requiresCards ?? []) {
+    const req = CARD_BY_ID.get(id);
+    if (req) parts.push(req.name);
+  }
+  if (c.requiresBlackHole) parts.push('Black Hole');
+  return parts.join(' + ');
+}
+
 export function comboSummary(game) {
   const f = game?.fortress;
   const towers = (f?.slots ?? [])
@@ -2134,5 +2236,20 @@ export function comboSummary(game) {
     orbitalDmgMul: f?.orbitalDmgMul ?? 1,
     lv: game?.lv ?? 1,
     kills: game?.kills ?? 0,
+    // 1.17.12 - CÓDICE: todos los combos con receta y estado. Activos
+    // primero, después los disponibles y al final los bloqueados.
+    combos: CATALOG
+      .filter((c) => c.id.startsWith('combo_') || c.id.startsWith('bh_'))
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        desc: c.desc,
+        recipe: comboRecipe(c),
+        status: appsOf(c.id, game) > 0
+          ? 'active'
+          : (isCardEligible(c, game) ? 'available' : 'locked'),
+      }))
+      .sort((a, b) => ({ active: 0, available: 1, locked: 2 })[a.status]
+        - ({ active: 0, available: 1, locked: 2 })[b.status]),
   };
 }

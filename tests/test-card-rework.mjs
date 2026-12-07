@@ -18,6 +18,7 @@ import {
   applyProjectileHit, Enemy, applyPoison, applySlow, applyMark, hasMark,
 } from '../js/enemies.js';
 import { saveMeta, defaultMeta } from '../js/meta.js';
+import { CraterFx } from '../js/towers-fx.js';
 
 saveMeta({});
 
@@ -447,6 +448,44 @@ test('fase 76: Ignición Compartida detona el burn sobre los vecinos', () => {
   applyProjectileHit(p, [e, near]);
   assert.ok(near.hp < 1000, 'el vecino recibe el estallido de fuego');
   assert.equal(near.poisonKind, 'burn', 'y queda prendido');
+});
+
+test('1.17.12: Marca de Enjambre da +15% del Guardian a los marcados por Mosquitos', () => {
+  const game = mkGame(['guardian']);
+  game.fortress.addDrone('wasps');
+  applyCard(card('combo_swarm_mark'), game);
+  const e = mkEnemy(100, 500, 1000);
+  applyMark(e, 'swarm', 2);
+  const p = {
+    x: 100, y: 500, damage: 10, critChance: 0, game, source: 'guardian', dead: false,
+  };
+  applyProjectileHit(p, [e]);
+  assert.equal(e.hp, 988, '10 × 1,15 = 11,5 → 12 de daño');
+});
+
+test('1.17.12: Riel Incendiario detona el fuego de la Rueda sobre los vecinos', () => {
+  const game = mkGame(['gauss']);
+  game.fortress.addDrone('firewheel');
+  applyCard(card('combo_burn_rail'), game);
+  const e = mkEnemy(100, 500, 1000);
+  e.poisonKind = 'burn'; e.poisonT = 2; e.poisonDps = 5;
+  const near = mkEnemy(130, 500, 1000);
+  const p = {
+    x: 100, y: 500, damage: 10, critChance: 0, game, source: 'gauss', dead: false,
+  };
+  applyProjectileHit(p, [e, near]);
+  assert.ok(near.hp < 1000, 'el vecino recibe el estallido');
+  assert.equal(near.poisonKind, 'burn', 'y queda prendido');
+});
+
+test('1.17.12: Cráter Cortante propaga el corte del Láser', () => {
+  const game = mkGame(['laser', 'mortar']);
+  applyCard(card('combo_cut_crater'), game);
+  const e = mkEnemy(330, 440, 1000);
+  game.fortress.enemies = [e];
+  const crater = new CraterFx(game, 330, 440, { radius: 90, dps: 0 });
+  crater.update(0.3);
+  assert.equal(hasMark(e, 'cut'), true, 'el cráter deja la marca de corte');
 });
 
 test('fase 76 + 1.9.0: Golpe de Gracia pide 30%, pero el tope global lo deja en 15% sin carta', () => {

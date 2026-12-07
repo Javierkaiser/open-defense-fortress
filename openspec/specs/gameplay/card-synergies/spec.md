@@ -13,7 +13,9 @@ ofrecer cartas muertas cuyo efecto depende de una unidad o estado ausente.
 Las cartas de daño global MUST dar +10% **una sola vez** y afectar a
 todas las torres y drones, incluidas las unidades desbloqueadas después.
 Las cartas de daño por tipo MUST dar +20% **una sola vez**, afectar solo
-a las unidades de ese tipo y exigir que el jugador posea al menos una.
+a las unidades de ese tipo y exigir que el jugador posea al menos DOS
+unidades de ese tipo (1.17.12; la carta del tipo dron queda exceptuada
+porque el cupo de drones es uno).
 Ninguna carta de mejora puede volver a ofrecerse después de agotar su tope
 (`CAPS`). Desde 1.11.0 las excepciones son `bullets_5` (level-up del
 Guardian, fuera de CAPS) y las **doctrinas** (`CAPS = 2`, rango 1 y 2).
@@ -44,6 +46,16 @@ La progresión de nivel/maestría y las legendarias se rigen por
 
 - **WHEN** el jugador no tiene ninguna unidad eléctrica
 - **THEN** la carta de daño eléctrico no entra en la oferta
+
+#### Scenario: Carta de tipo con una sola unidad
+
+- **WHEN** el jugador tiene una sola unidad eléctrica (Tesla sin Thunderstroke)
+- **THEN** la carta de daño eléctrico tampoco entra en la oferta
+
+#### Scenario: Carta de tipo con dos unidades
+
+- **WHEN** el jugador tiene Tesla y Thunderstroke
+- **THEN** la carta de daño eléctrico puede ofrecerse
 
 ### Requirement: Tags y prerrequisitos
 
@@ -159,3 +171,33 @@ tener un efecto medible en combate.
 
 - **WHEN** el jugador tiene Cabeza Aturdidora y Thunderstroke
 - **THEN** el Thunderstroke hace +30% a enemigos aturdidos y alarga su stun
+
+### Requirement: Combos nuevos de 1.17.12
+
+El catálogo MUST incluir **Marca de Enjambre** (Guardian + Mosquitos),
+**Riel Incendiario** (Gauss + Rueda de Fuego) y **Cráter Cortante** (Láser +
+Mortero). Cada uno MUST exigir sus piezas y MUST producir un efecto medible:
+la marca `swarm` que da +15 % a las balas del Guardian, la detonación del
+fuego por la bala del Gauss, y la propagación de `cut` desde el cráter del
+Mortero. El panel de combos MUST listar los combos con receta, efecto y
+estado (activo / disponible / bloqueado), no sólo la build actual.
+
+#### Scenario: Marca de Enjambre
+
+- **WHEN** el jugador tiene Guardian y Mosquitos y elige Marca de Enjambre
+- **THEN** los Mosquitos marcan 2 s a lo que pican y las balas del Guardian les hacen +15 %
+
+#### Scenario: Riel Incendiario
+
+- **WHEN** una bala del Gauss impacta a un enemigo prendido por la Rueda de Fuego
+- **THEN** el fuego detona y el estallido vuelve a prender a 2 vecinos
+
+#### Scenario: Cráter Cortante
+
+- **WHEN** un enemigo queda dentro del cráter del Mortero con Cráter Cortante activo
+- **THEN** recibe la marca `cut` (2 s) y por lo tanto +8 % de todo daño
+
+#### Scenario: El código de combos
+
+- **WHEN** el jugador abre la Lista de Combos
+- **THEN** ve cada combo con su receta, su efecto y su estado, ordenados con los activos primero

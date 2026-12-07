@@ -122,6 +122,26 @@ function projectileStrike(p, e, kind, list) {
         applyPoison(other, e.poisonDps, 1.5, 'burn');
         if (++n >= 2) break;
       }
+      p.game?.engine?.spawnParticles?.(e.x, e.y, '#FFB36A', 8, {
+        speedMin: 40, speedMax: 150, gravity: -20, lifeMin: 0.18, lifeMax: 0.38,
+      });
+    }
+    // 1.17.12 - Riel Incendiario: la bala del Gauss detona el fuego de la Rueda
+    // y el estallido vuelve a prender a los vecinos.
+    if (combo.burnRail && p.source === 'gauss'
+      && e.poisonKind === 'burn' && (e.poisonT ?? 0) > 0) {
+      const splash = Math.round(dmg * 0.35);
+      let n = 0;
+      for (const other of list) {
+        if (!other || other.dead || other === e) continue;
+        if (Math.hypot(other.x - e.x, other.y - e.y) > 80 + (other.r ?? 10)) continue;
+        applyPerkDamage(other, splash, 'blast', p, p.game, list);
+        applyPoison(other, e.poisonDps, 1.5, 'burn');
+        if (++n >= 2) break;
+      }
+      p.game?.engine?.spawnParticles?.(e.x, e.y, '#FF8C42', 9, {
+        speedMin: 50, speedMax: 170, gravity: -30, lifeMin: 0.18, lifeMax: 0.4,
+      });
     }
     // Fusión del riel: el Gauss contra un blanco fundido propaga `rail`.
     if (combo.meltRail && p.source === 'gauss' && hasMark(e, 'melt')) {
@@ -132,6 +152,9 @@ function projectileStrike(p, e, kind, list) {
         applyMark(other, 'rail', 2);
         if (++n >= 2) break;
       }
+      p.game?.engine?.spawnParticles?.(e.x, e.y, '#D8C0FF', 6, {
+        speedMin: 30, speedMax: 110, gravity: 0, lifeMin: 0.15, lifeMax: 0.3,
+      });
     }
   }
 

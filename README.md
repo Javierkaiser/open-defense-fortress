@@ -73,7 +73,7 @@ La demo se publica sola: cada push a `main` corre el workflow de deploy
 - **Supervivencia**: olas infinitas, atrición de base y jefe cada 5 oleadas.
 - **Desafío diario** sobre cualquier etapa desbloqueada, con semilla por fecha, **Heat 39** (sin Censura ni Arsenal), **bono de recompensa ×1,5**, **un intento por día** y récord personal.
 - **Protocolo / Heat**: 11 condiciones, presets I–V y recompensas extra.
-- **8 torres + 3 drones**, cada una con una **mecánica firma** (supresión, fusión, juicio, ion, cráter, riel, corte, ignición, veneno y burbuja), **nivel 1–6 y maestría 0–15**, 108 cartas normales + 33 legendarias, 7 afijos de élite y 5 temas visuales con **skins de torres** (paleta, motivos, pad y FX por tema).
+- **8 torres + 3 drones**, cada una con una **mecánica firma** (supresión, fusión, juicio, ion, cráter, riel, corte, ignición, veneno y burbuja), **nivel 1–6 y maestría 0–15**, 111 cartas normales + 33 legendarias, 7 afijos de élite y 5 temas visuales con **skins de torres** (paleta, motivos, pad y FX por tema).
 - **Legendarias por maestría**: cada 5 puntos de maestría elegís 1 de las 3 cartas legendarias de esa unidad; la elección no consume un nivel y Censura no la recorta.
 - **Progresión con decisiones**: una cuenta nueva arranca solo con **Guardian**; las otras 10 unidades se desbloquean con oro. Los fragmentos son un **pool compartido**, así que subir una torreta deja menos para las demás. **Repetir etapas ya limpiadas sigue pagando fragmentos**: la economía 1.9.0 es de farmeo.
 - **Nueva Partida+ y Reset Global**: tras limpiar la campaña podés reiniciarla conservando tus torres y ganando +5 % de daño global por ciclo (tope +100 %); Reset Global borra todo.

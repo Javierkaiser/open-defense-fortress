@@ -2159,7 +2159,12 @@ export class HUD {
       const synergy = resto.join('\n');
       // 1.17.12: maestría que gana cada unidad con esta carta (Game la
       // calcula en cards.js y la manda en la meta: el HUD no importa cards).
-      const progress = meta?.progress?.[c.id] ?? '';
+      // Se pinta como chips cortos con pips ★★★★★: un renglón largo en oro
+      // era ilegible y empujaba la carta.
+      const progress = meta?.progress?.[c.id] ?? null;
+      const progressHtml = progress
+        ? `<span class="card-progress">${progress.units.map((u) => `<span class="prog-chip${u.ready ? ' is-ready' : ''}"><b>${esc(u.name)}</b><i class="prog-pips">${u.pips}</i><em>${u.count}/5</em>${u.ready ? '<strong>¡LEGENDARIA!</strong>' : ''}</span>`).join('')}${progress.more ? `<span class="prog-chip">+${progress.more}</span>` : ''}</span>`
+        : '';
       return `
         <button class="card-choice-card rarity-${r.cls}" data-card-id="${c.id}">
           <span class="card-inner">
@@ -2169,11 +2174,10 @@ export class HUD {
               <span class="card-name">${esc(c.name)}</span>
               ${typeBadge}
             </span>
-            <i class="card-gems" title="${k.label}">${k.glyph}</i>
             <span class="card-desc">${esc(desc)}</span>
             ${requires ? `<span class="card-requires">${esc(requires)}</span>` : ''}
             ${synergy ? `<span class="card-synergy">${esc(synergy)}</span>` : ''}
-            ${progress ? `<span class="card-progress">${esc(progress)}</span>` : ''}
+            ${progressHtml}
             <span class="card-rarity-label">${k.label}</span>
           </span>
         </button>`;
@@ -2337,9 +2341,25 @@ export class HUD {
     const bhRow = bhPct > 0
       ? `<div class="combo-row"><b>Black Hole</b><span class="combo-slot">${bhPct >= 100 ? 'LISTO' : `${bhPct}%`}</span></div>`
       : '';
+    // 1.17.12 - CÓDICE: la "Lista de Combos" ahora lista LOS COMBOS (receta,
+    // efecto y estado) y no sólo la build actual. Es el mapa que el jugador
+    // puede perseguir en la próxima run.
+    const estado = { active: 'ACTIVO', available: 'DISPONIBLE', locked: 'BLOQUEADO' };
+    const codex = (sum.combos ?? []).map((c) => `
+      <div class="codex-row is-${esc(c.status)}">
+        <span class="codex-dot" aria-hidden="true"></span>
+        <div class="codex-body">
+          <b>${esc(c.name)}</b>
+          ${c.recipe ? `<small>${esc(c.recipe)}</small>` : ''}
+          <p>${esc(c.desc ?? '')}</p>
+        </div>
+        <span class="codex-state">${estado[c.status] ?? ''}</span>
+      </div>`).join('');
     this.comboPanel.innerHTML = `
       <h2 class="card-title">COMBO LIST</h2>
       <div class="combo-panel">
+        ${codex ? `<h3 class="codex-title">CÓDICE DE COMBOS</h3>
+          <div class="combo-codex">${codex}</div>` : ''}
         ${rows || '<p class="hint">Sin torres… ¿estás jugando?</p>'}
         ${dronesRow}${bhRow}
         <div class="combo-mods">${mods || '<p class="hint">Sin modificadores activos</p>'}</div>
