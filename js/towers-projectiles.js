@@ -245,6 +245,8 @@ export class HomingMissile {
     this.speed = TOWERS.missile.speed;
     this.homing = opts.homing ?? 0; // fase 17: homingStrength del perk (fuerza de seguimiento)
     this.turnRate = TOWERS.missile.turnRate * (1 + this.homing * 0.35); // 0 → histórico
+    // 1.17.13: fragmentos de la Ojiva de Fragmentación (0 = misil normal).
+    this.fragments = opts.fragments ?? 0;
     this.damage = damage ?? TOWERS.missile.damage;
     this.target = target || null;
     this.game = game;
@@ -344,6 +346,42 @@ export class HomingMissile {
       );
       // fase 74.2 - Singularidad + Onda Glacial.
       applyExplosionCombo(this.game, mx, my, splashR);
+      // 1.17.13 - Ojiva de Fragmentación: hasta N detonaciones menores sobre
+      // los enemigos más cercanos que quedaron FUERA del radio principal.
+      if ((this.fragments ?? 0) > 0) {
+        const color = this.explosionColor;
+        const fuera = list
+          .filter((e) => e && !e.dead
+            && Math.hypot(e.x - mx, e.y - my) > splashR + (e.r ?? 10))
+          .sort((a, b) => Math.hypot(a.x - mx, a.y - my) - Math.hypot(b.x - mx, b.y - my))
+          .slice(0, this.fragments);
+        for (const e of fuera) {
+          const fr = 40;
+          applyProjectileHit(
+            {
+              x: e.x, y: e.y, damage: Math.round(this.damage * 0.35),
+              splashR: fr, dead: false, game: this.game,
+            },
+            list,
+            fr,
+          );
+          g.spawnParticles(e.x, e.y, color, 6, {
+            speedMin: 30, speedMax: 120, lifeMin: 0.15, lifeMax: 0.35,
+          });
+          const fx = e.x;
+          const fy = e.y;
+          g.addEffect({ life: 0.14, draw(ctx, tt) {
+            ctx.save();
+            ctx.globalAlpha = tt * 0.7;
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(fx, fy, fr * (1.2 - tt * 0.4), 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          } });
+        }
+      }
       this.game.fortress?.spawnMiniBlackHole?.(mx, my, this.game);
     }
   }

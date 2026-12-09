@@ -149,7 +149,7 @@ test('1.11.0: doctrina aplica dos rangos, sube nivel/maestría y se topa', () =>
   assert.equal(tower.level, 2);
   assert.equal(tower.mastery, 1);
   assert.equal(tower.cardApps[doc.id], 1);
-  assert.equal(tower.cardMods.homingStrength, 0.5);
+  assert.equal(tower.cardMods.areaMul, 1.08);
 
   assert.equal(applyCard(doc, game), doc);
   assert.equal(tower.level, 3);

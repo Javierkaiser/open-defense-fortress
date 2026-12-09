@@ -2070,20 +2070,29 @@ test('1.9.0: el Misil suma los tres Remate (15%) y Cabeza Nuclear lo duplica (30
   }
 });
 
-test('fase 76: la carta de guiado hace que el MISIL persiga mejor (sin stun)', () => {
+test('1.17.13: la Ojiva de Fragmentación arma el misil con 2 fragmentos', () => {
   const g = mkGameE48([mkE48(270, 700)]);
   const t = new Tower('missile', 100, 1);
   t.game = g;
   t.fire(g.fortress.enemies, g, 0.016);
   const misil = g.engine.entities.find((e) => e.constructor?.name === 'HomingMissile');
-  assert.equal(misil.homing, 0, 'sin carta el misil no tiene guiado extra');
+  assert.equal(misil.fragments, 0, 'sin carta el misil no fragmenta');
   assert.equal(misil.stunChance, 0, 'el Misil ya no aturde: el stun es del Thunderstroke');
-  aplicarCartaATorre(t, 'tech_missile_homing');
+  aplicarCartaATorre(t, 'tech_missile_fragment');
   const g2 = mkGameE48([mkE48(270, 700)]);
   t.game = g2;
   t.fire(g2.fortress.enemies, g2, 0.016);
   const misil2 = g2.engine.entities.find((e) => e.constructor?.name === 'HomingMissile');
-  assert.equal(misil2.homing, 1, 'con la carta el misil persigue mejor');
+  assert.equal(misil2.fragments, 2, 'con la carta estalla en 2 fragmentos');
+});
+
+test('1.17.13: los fragmentos detonan sobre enemigos fuera del radio principal', () => {
+  const lejos = mkE48(270, 300);
+  const g = mkGameE48([lejos]);
+  const m = new HomingMissile(270, 400, null, g, 100, { fragments: 2 });
+  const hp0 = lejos.hp;
+  m._explode();
+  assert.ok(lejos.hp < hp0, `el fragmento alcanza al enemigo lejano (hp ${lejos.hp})`);
 });
 
 test('fase 74: la carta explosiva hace que la bala DETONE al impactar', () => {

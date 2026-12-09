@@ -48,7 +48,7 @@ export const DOCTRINE_CARDS = [
   // Missile (1 doctrina, 2 rangos)
   doctrine(
     'doc_missile_proximity', 'missile', 'Doctrina: Ojiva de Proximidad',
-    { desc: '+0,5 de guiado', mods: { homingStrength: 0.5 } },
+    { desc: '+8 % de radio de explosión', mods: { areaMul: 1.08 } },
     { desc: '+10 % de daño y −5 % de recarga', mods: { dmgMul: 1.1, cadMul: 0.95 } },
   ),
 
@@ -184,7 +184,7 @@ export const DOCTRINE_CARDS = [
   // poder alcanzar maestría 15 al dejar de contar las cartas de caza.
   doctrine(
     'doc_missile_lock', 'missile', 'Doctrina: Bloqueo de Impacto',
-    { desc: '+0,5 de guiado', mods: { homingStrength: 0.5 } },
+    { desc: '+2 % de umbral de remate', mods: { executeThreshold: 0.02 } },
     { desc: '+10 % de daño y +5 % de radio de explosión', mods: { dmgMul: 1.1, areaMul: 1.05 } },
   ),
   doctrine(

@@ -706,6 +706,8 @@ export function cardProgressMap(game, cards = []) {
         name: unit.data?.name ?? type,
         pips: '★'.repeat(pips) + '☆'.repeat(5 - pips),
         count: pips,
+        // Cuántas elecciones faltan para la legendaria (null si ya no hay).
+        left: canEvolve ? 5 - pips : null,
         ready: canEvolve && pips === 4,
       });
     }

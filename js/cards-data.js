@@ -55,7 +55,7 @@ export const CAPS = {
   tech_slow: 1,
   tech_crit: 1,
   tech_lifesteal: 1,
-  tech_missile_homing: 1,
+  tech_missile_fragment: 1,
   tech_exec_missile: 1,
   tech_missile_salvo: 1,
   tech_tesla_jump: 1,
@@ -168,14 +168,16 @@ export const TECH_CARDS = [
     mods: { lifesteal: 0.015 },
   },
   {
-    id: 'tech_missile_homing',
-    rarity: 'uncommon',
-    name: 'Guiado Táctico',
-    desc: '+1 de guiado: el misil corrige el rumbo más rápido y persigue mejor.',
+    // 1.17.13: el guiado no cambia nada real (el misil ya corrige de sobra y
+    // detona al pasar la Y del blanco). La ojiva ahora estalla dos veces.
+    id: 'tech_missile_fragment',
+    rarity: 'rare',
+    name: 'Ojiva de Fragmentación',
+    desc: 'El misil estalla dos veces: hasta 2 fragmentos detonan sobre enemigos fuera del radio principal con el 35 % del daño.',
     weight: 5,
     minStage: 2,
     unit: 'missile',
-    mods: { homingStrength: 1 },
+    mods: { fragmentCount: 2 },
   },
   {
     id: 'tech_exec_missile',

@@ -4510,8 +4510,12 @@ test('1.17.12: el modal muestra la maestría que gana la carta', () => {
       kind: 'normal',
       progress: {
         [id]: {
-          units: [{ name: 'Beam', pips: '★★★★☆', count: 4, ready: true }],
+          units: [{ name: 'Beam', pips: '★★★★☆', count: 4, left: 1, ready: true }],
           more: 1,
+        },
+        [OFFER[1].id]: {
+          units: [{ name: 'Tesla', pips: '★★★☆☆', count: 3, left: 2, ready: false }],
+          more: 0,
         },
       },
     });
@@ -4520,6 +4524,7 @@ test('1.17.12: el modal muestra la maestría que gana la carta', () => {
     assert.ok(html.includes('Beam'), 'con la unidad');
     assert.ok(html.includes('★★★★☆'), 'con los pips');
     assert.ok(html.includes('¡LEGENDARIA!'), 'y el aviso cuando la próxima es legendaria');
+    assert.ok(html.includes('en 2'), 'cuando falta más, dice cuántas elecciones quedan');
     assert.ok(html.includes('+1'), 'y el resto resumido');
   });
 });

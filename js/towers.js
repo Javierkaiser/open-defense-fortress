@@ -590,6 +590,8 @@ export class Tower {
             game.engine.addEntity(new HomingMissile(
               this.x, top, tg, game, this.damage,
               { homing: mpm.homingStrength ?? 0,
+                // 1.17.13 - Ojiva de Fragmentación: detonaciones secundarias.
+                fragments: mpm.fragmentCount ?? 0,
                 slowOnHit: mpm.slowOnHit ?? 0,
                 stunChance: mpm.stunChance ?? 0,
                 ...onHitOpts(mpm, game),

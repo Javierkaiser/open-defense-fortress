@@ -304,6 +304,12 @@ no sólo un multiplicador de daño:
   detona el fuego) y Cráter Cortante (Láser + Mortero: el cráter sostiene el
   corte). El panel 🃏 pasa a ser un CÓDICE: receta, efecto y estado
   (activo/disponible/bloqueado) de los 24 combos, no sólo la build actual.
+- **Misil sin guiado (1.17.13)**: el guiado no aportaba nada real (el misil ya
+  corrige de sobra y detona al pasar la altura del blanco). `Guiado Táctico`
+  pasa a `Ojiva de Fragmentación` (hasta 2 detonaciones del 35 % sobre
+  enemigos fuera del radio principal) y el rango 1 de las dos doctrinas del
+  Misil cambia guiado por +8 % de radio de explosión y +2 % de umbral de
+  remate. El homing sigue existiendo sólo para los perks del meta.
 - **Simulación de referencia**: S50 con `--seeds=5 --metalv=75
   --mode=inteligente` queda en 80 % win / 62 % HP / 78 % bajas (antes
   80 / 64 / 83; la win no se movió, HP/bajas dentro del ruido de 5 semillas).

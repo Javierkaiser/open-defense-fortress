@@ -3194,6 +3194,8 @@ html, body {
 .prog-chip b { color: var(--score-white); font-weight: 700; }
 .prog-chip .prog-pips { color: var(--crit-gold); font-style: normal; letter-spacing: .06em; }
 .prog-chip em { color: var(--ink-muted); font-style: normal; }
+.prog-chip .prog-left { color: var(--ink-muted); font-style: normal; }
+.prog-chip.prog-more { opacity: .7; }
 .prog-chip.is-ready {
   border-color: rgb(var(--crit-gold-rgb) / .7);
   background: rgb(var(--crit-gold-rgb) / .16);

@@ -90,7 +90,7 @@ const REPEATABLE_CARDS = [
   'swarm_grow',
   // dev-7 fase 51: las CARTAS DE TÉCNICA.
   'tech_bounce', 'tech_explode', 'tech_slow',
-  'tech_crit', 'tech_lifesteal', 'tech_missile_homing', 'tech_exec_missile',
+  'tech_crit', 'tech_lifesteal', 'tech_missile_fragment', 'tech_exec_missile',
   // fase 74: técnicas para el resto del arsenal.
   'tech_missile_salvo', 'tech_tesla_jump', 'tech_thunder_area',
   'tech_thunder_stun', 'tech_mortar_radius', 'tech_gauss_crit',
@@ -393,6 +393,7 @@ test('1.17.12: cardProgressMap resume la maestría y la próxima legendaria', ()
   assert.equal(p.units[0].name, 'Beam');
   assert.equal(p.units[0].count, 4);
   assert.equal(p.units[0].pips, '★★★★☆');
+  assert.equal(p.units[0].left, 1, 'falta una elección para la legendaria');
   assert.equal(p.units[0].ready, true, 'la próxima elección dispara la legendaria');
   // Sin la unidad en el campo no hay línea de progreso.
   const tesla = DOCTRINE_CARDS.find((c) => c.unit === 'tesla');
@@ -898,7 +899,7 @@ const TECH = [
   { id: 'tech_slow', unit: 'beam', key: 'slowOnHit', valor: 0.2 },
   { id: 'tech_crit', unit: 'guardian', key: 'critChanceAdd', valor: 0.2 },
   { id: 'tech_lifesteal', unit: 'beam', key: 'lifesteal', valor: 0.015 },
-  { id: 'tech_missile_homing', unit: 'missile', key: 'homingStrength', valor: 1 },
+  { id: 'tech_missile_fragment', unit: 'missile', key: 'fragmentCount', valor: 2 },
   { id: 'tech_exec_missile', unit: 'missile', key: 'executeThresholdMul', valor: 2 },
   // fase 74: técnicas del resto del arsenal.
   { id: 'tech_missile_salvo', unit: 'missile', key: 'extraCount', valor: 1 },
@@ -958,10 +959,10 @@ test('fase 51: la carta de técnica NO se ofrece si el jugador NO tiene esa torr
   game.fortress.addTower('guardian');
   assert.equal(isCardEligible(rebote, game), true, 'con el Guardian sí se ofrece');
   // El Misil es lo mismo: sus cartas de técnica necesitan el Misil.
-  const guiada = CATALOG.find((c) => c.id === 'tech_missile_homing');
-  assert.equal(isCardEligible(guiada, game), false, 'sin Misil no se ofrece');
+  const fragmento = CATALOG.find((c) => c.id === 'tech_missile_fragment');
+  assert.equal(isCardEligible(fragmento, game), false, 'sin Misil no se ofrece');
   game.fortress.addTower('missile');
-  assert.equal(isCardEligible(guiada, game), true, 'con el Misil sí se ofrece');
+  assert.equal(isCardEligible(fragmento, game), true, 'con el Misil sí se ofrece');
 });
 
 test('fase 51: las cartas de técnica del MISIL sólo offered desde el stage 2', () => {

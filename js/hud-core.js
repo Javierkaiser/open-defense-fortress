@@ -2163,7 +2163,15 @@ export class HUD {
       // era ilegible y empujaba la carta.
       const progress = meta?.progress?.[c.id] ?? null;
       const progressHtml = progress
-        ? `<span class="card-progress">${progress.units.map((u) => `<span class="prog-chip${u.ready ? ' is-ready' : ''}"><b>${esc(u.name)}</b><i class="prog-pips">${u.pips}</i><em>${u.count}/5</em>${u.ready ? '<strong>¡LEGENDARIA!</strong>' : ''}</span>`).join('')}${progress.more ? `<span class="prog-chip">+${progress.more}</span>` : ''}</span>`
+        ? `<span class="card-progress">${progress.units.map((u, i) => {
+          // Sólo el chip más cercano dice cuánto falta: con muchas unidades
+          // repetir "legendaria en N" en cada una era el renglón ilegible.
+          const hint = i !== 0 ? ''
+            : u.ready ? '<strong>¡LEGENDARIA!</strong>'
+              : (u.left ? `<span class="prog-left">en ${u.left}</span>` : '');
+          const title = `${u.name}: ${u.pips} (${u.count}/5)${u.left ? ` · legendaria en ${u.left}` : ''}`;
+          return `<span class="prog-chip${u.ready ? ' is-ready' : ''}" title="${esc(title)}"><b>${esc(u.name)}</b><i class="prog-pips">${u.pips}</i><em>${u.count}/5</em>${hint}</span>`;
+        }).join('')}${progress.more ? `<span class="prog-chip prog-more">+${progress.more}</span>` : ''}</span>`
         : '';
       return `
         <button class="card-choice-card rarity-${r.cls}" data-card-id="${c.id}">
